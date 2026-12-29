@@ -70,6 +70,12 @@ describe('corrigerVenteRapide', () => {
     expect(await corrigerVenteRapide(input())).toEqual({ error: 'Stock insuffisant pour Cake B (disponible : 2).' })
   })
 
+  it('explique le refus quand la vente a déjà été remboursée au-delà du nouveau total', async () => {
+    const message = 'Cette vente a déjà été remboursée de 4000. Son montant ne peut pas descendre en dessous.'
+    rpc.mockResolvedValue({ data: null, error: { code: 'PR009', message } })
+    expect(await corrigerVenteRapide(input())).toEqual({ error: message })
+  })
+
   it('masque les erreurs techniques', async () => {
     vi.spyOn(console, 'error').mockImplementationOnce(() => {})
     rpc.mockResolvedValue({ data: null, error: { code: '40P01', message: 'deadlock detected' } })

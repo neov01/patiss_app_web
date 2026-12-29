@@ -66,8 +66,8 @@ export async function corrigerVenteRapide(input: unknown): Promise<{ success: tr
     })
 
     if (error) {
-      // PC… : erreurs métier de la RPC, rédigées pour l'utilisateur.
-      if (error.code?.startsWith('PC')) return { error: error.message }
+      // PC… : erreurs métier de la RPC ; PR009 : vente déjà remboursée au-delà du nouveau total.
+      if (error.code?.startsWith('PC') || error.code === 'PR009') return { error: error.message }
       console.error('[vente-rapide] correction refusée par la base', { code: error.code })
       return { error: GENERIC_ERROR }
     }

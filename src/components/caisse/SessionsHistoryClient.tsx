@@ -21,6 +21,7 @@ type SessionMetricsSnapshot = {
     totalAcomptes?: number
     totalSoldes?: number
     totalVentesDirectes?: number
+    totalRemboursements?: number
     totalOrders?: number
     completedOrders?: number
     expenses?: {
@@ -385,6 +386,12 @@ export default function SessionsHistoryClient({
                                             <span>Ventes Directes (Vitrine)</span>
                                             <span>{(selectedSession.metrics_snapshot.totalVentesDirectes || 0).toLocaleString('fr-FR')} {currency}</span>
                                         </div>
+                                        {(selectedSession.metrics_snapshot.totalRemboursements || 0) > 0 && (
+                                            <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.82rem', color: 'var(--color-error)' }}>
+                                                <span>Remboursements (déduits du total)</span>
+                                                <span>-{(selectedSession.metrics_snapshot.totalRemboursements || 0).toLocaleString('fr-FR')} {currency}</span>
+                                            </div>
+                                        )}
                                     </div>
 
                                     {/* Métriques sur les commandes de la session */}

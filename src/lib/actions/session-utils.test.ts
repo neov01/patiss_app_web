@@ -147,6 +147,15 @@ describe('closeSingleSession : correction pendant la clôture', () => {
     expect(last?.metrics_snapshot).toMatchObject({ totalEspeces: 0, totalWave: 1000 })
   })
 
+  it('garde les remboursements dans les totaux recalculés', async () => {
+    const refund = { amount: -400, payment_method: 'cash', payment_details: { 'Espèces': -400 }, label_type: 'REMBOURSEMENT' }
+    const { fake } = setup([0, 1], { data: [sale('Wave'), refund], error: null })
+    await closeSingleSession('session-1', null, SESSION)
+    const last = updates(fake).at(-1)
+    expect(last).toMatchObject({ total_cash: -400, total_mobile_money: 1000 })
+    expect(last?.metrics_snapshot).toMatchObject({ totalRevenue: 600, totalRemboursements: 400 })
+  })
+
   it('recalcule par prudence si le comptage échoue', async () => {
     const { reads } = setup([null, 0], { data: [sale('Espèces')], error: null })
     await closeSingleSession('session-1', null, SESSION)

@@ -171,6 +171,7 @@ export async function closeSingleSession(
             totalAcomptes: m.totalAcomptes,
             totalSoldes: m.totalSoldes,
             totalVentesDirectes: m.totalVentesDirectes,
+            totalRemboursements: m.totalRemboursements,
             totalPending: m.totalPending,
             totalOrders: m.totalOrders,
             completedOrders: m.completedOrders,

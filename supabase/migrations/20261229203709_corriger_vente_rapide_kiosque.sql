@@ -1,71 +1,12 @@
 -- ============================================================
--- Migration : 20261229200000_corriger_vente_rapide
--- Objectif  : Corriger une vente rapide pendant sa session de caisse
---             (paiement, produits, quantités), avec motif et historique.
+-- Migration : 20261229203709_corriger_vente_rapide_kiosque
+-- Objectif  : Autoriser la correction par un employé en session kiosque,
+--             qui n'a pas de compte Supabase (auth.uid() est NULL).
+--             Même convention que soft_delete_order_atomic.
+-- Seul le bloc « Acteur » change par rapport à la version précédente.
 -- ============================================================
 
-ALTER TABLE public.transactions ADD COLUMN IF NOT EXISTS corrected_at TIMESTAMPTZ;
-COMMENT ON COLUMN public.transactions.corrected_at IS
-  'Dernière correction de la vente rapide. Sert aussi de jeton contre les corrections simultanées.';
-
-CREATE TABLE public.vente_rapide_corrections (
-  id                 UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  organization_id    UUID NOT NULL REFERENCES public.organizations(id) ON DELETE CASCADE,
-  transaction_id     UUID NOT NULL,
-  reference_code     TEXT NOT NULL,
-  session_id         UUID NOT NULL,
-  corrected_by       UUID REFERENCES public.profiles(id) ON DELETE SET NULL,
-  corrected_by_name  TEXT NOT NULL,
-  reason             TEXT NOT NULL,
-  before_snapshot    JSONB NOT NULL,
-  after_snapshot     JSONB NOT NULL,
-  created_at         TIMESTAMPTZ NOT NULL DEFAULT now()
-);
-COMMENT ON COLUMN public.vente_rapide_corrections.transaction_id IS
-  'Sans contrainte FK : l''historique survit à la suppression de la vente.';
-
-CREATE INDEX idx_vente_rapide_corrections_org_created
-  ON public.vente_rapide_corrections (organization_id, created_at DESC);
-CREATE INDEX idx_vente_rapide_corrections_session
-  ON public.vente_rapide_corrections (session_id);
-
-ALTER TABLE public.vente_rapide_corrections ENABLE ROW LEVEL SECURITY;
-
-CREATE POLICY "vente_rapide_corrections_select" ON public.vente_rapide_corrections
-  FOR SELECT USING (
-    public.is_super_admin()
-    OR (public.get_user_role() = 'gerant' AND organization_id = public.get_user_organization_id())
-  );
-
--- Aucune policy d'écriture : seule la RPC SECURITY DEFINER écrit ici.
-REVOKE ALL ON public.vente_rapide_corrections FROM PUBLIC, anon, authenticated;
-GRANT SELECT ON public.vente_rapide_corrections TO authenticated;
-GRANT SELECT ON public.vente_rapide_corrections TO service_role;
-
--- État d'une vente, au même format avant et après correction.
-CREATE FUNCTION public.vente_rapide_snapshot(p_transaction_id UUID)
-RETURNS JSONB
-LANGUAGE sql
-STABLE
-SET search_path = public
-AS $$
-  SELECT jsonb_build_object(
-    'amount', t.amount,
-    'payment_method', t.payment_method,
-    'payment_details', COALESCE(t.payment_details, '{}'::jsonb),
-    'items', COALESCE((
-      SELECT jsonb_agg(jsonb_build_object(
-        'item_id', i.id, 'product_id', i.product_id, 'name', i.name,
-        'quantity', i.quantity, 'unit_price', i.unit_price
-      ) ORDER BY i.id)
-      FROM public.transaction_items i
-      WHERE i.transaction_id = t.id
-    ), '[]'::jsonb)
-  )
-  FROM public.transactions t
-  WHERE t.id = p_transaction_id;
-$$;
-REVOKE EXECUTE ON FUNCTION public.vente_rapide_snapshot(UUID) FROM PUBLIC, anon, authenticated;
+DROP FUNCTION public.corriger_vente_rapide_atomic(UUID, TIMESTAMPTZ, JSONB, TEXT, JSONB, TEXT);
 
 CREATE FUNCTION public.corriger_vente_rapide_atomic(
   p_transaction_id         UUID,
@@ -73,7 +14,8 @@ CREATE FUNCTION public.corriger_vente_rapide_atomic(
   p_payment_details        JSONB,
   p_payment_method         TEXT,
   p_items                  JSONB,
-  p_reason                 TEXT
+  p_reason                 TEXT,
+  p_actor_id               UUID DEFAULT NULL
 )
 RETURNS TIMESTAMPTZ
 LANGUAGE plpgsql
@@ -82,7 +24,7 @@ SET search_path = public
 AS $$
 DECLARE
   c_methods CONSTANT TEXT[] := ARRAY['Espèces', 'Orange Money', 'Wave', 'MTN MOMO', 'Moov Money'];
-  v_actor_id      UUID := auth.uid();
+  v_actor_id      UUID := COALESCE(auth.uid(), p_actor_id);
   v_org_id        UUID;
   v_role          TEXT;
   v_actor_name    TEXT;
@@ -101,7 +43,12 @@ DECLARE
   v_row           RECORD;
   v_product       RECORD;
 BEGIN
-  -- 1. Acteur
+  -- 1. Acteur. Un employé en session kiosque n'a pas de compte Supabase : le
+  --    serveur (service_role) transmet son profil après vérification du jeton signé.
+  IF auth.uid() IS NOT NULL AND p_actor_id IS NOT NULL AND p_actor_id <> auth.uid() THEN
+    RAISE EXCEPTION 'Vous n''êtes pas autorisé à corriger cette vente.' USING ERRCODE = 'PC008';
+  END IF;
+
   SELECT organization_id, role_slug, full_name
   INTO v_org_id, v_role, v_actor_name
   FROM public.profiles
@@ -302,7 +249,7 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.corriger_vente_rapide_atomic(UUID, TIMESTAMPTZ, JSONB, TEXT, JSONB, TEXT)
+REVOKE EXECUTE ON FUNCTION public.corriger_vente_rapide_atomic(UUID, TIMESTAMPTZ, JSONB, TEXT, JSONB, TEXT, UUID)
   FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.corriger_vente_rapide_atomic(UUID, TIMESTAMPTZ, JSONB, TEXT, JSONB, TEXT)
-  TO authenticated;
+GRANT EXECUTE ON FUNCTION public.corriger_vente_rapide_atomic(UUID, TIMESTAMPTZ, JSONB, TEXT, JSONB, TEXT, UUID)
+  TO authenticated, service_role;

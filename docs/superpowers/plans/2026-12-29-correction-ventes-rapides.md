@@ -35,7 +35,7 @@ git switch -c feat/correction-ventes-rapides
 
 | Fichier | Rôle |
 |---|---|
-| `supabase/migrations/20261229200000_corriger_vente_rapide.sql` | Créé. Colonne, table, RLS, RPC |
+| `supabase/migrations/20261229195937_corriger_vente_rapide.sql` | Créé. Colonne, table, RLS, RPC |
 | `supabase/tests/fixtures/vente_rapide_schema.sql` | Créé. Complète le schéma réduit de la base de test |
 | `supabase/tests/corriger_vente_rapide.test.sql` | Créé. Tests SQL |
 | `src/lib/domain/vente-rapide-correction.ts` (+ `.test.ts`) | Créé. Règles pures partagées par la fenêtre et l'historique |
@@ -54,7 +54,7 @@ git switch -c feat/correction-ventes-rapides
 **Fichiers :**
 - Créer : `supabase/tests/fixtures/vente_rapide_schema.sql`
 - Créer : `supabase/tests/corriger_vente_rapide.test.sql`
-- Créer : `supabase/migrations/20261229200000_corriger_vente_rapide.sql`
+- Créer : `supabase/migrations/20261229195937_corriger_vente_rapide.sql`
 
 **Interfaces :**
 - Produit : `public.corriger_vente_rapide_atomic(p_transaction_id uuid, p_expected_corrected_at timestamptz, p_payment_details jsonb, p_payment_method text, p_items jsonb, p_reason text) RETURNS timestamptz`
@@ -415,7 +415,7 @@ Exécuter le fichier sur la base de test. Attendu : erreur, car `corrected_at` o
 
 ```sql
 -- ============================================================
--- Migration : 20261229200000_corriger_vente_rapide
+-- Migration : 20261229195937_corriger_vente_rapide
 -- Objectif  : Corriger une vente rapide pendant sa session de caisse
 --             (paiement, produits, quantités), avec motif et historique.
 -- ============================================================
@@ -811,7 +811,7 @@ DELETE FROM auth.users WHERE id = 'aaaaaaaa-0000-4000-8000-000000000001';
 - [ ] **Étape 8 : commit**
 
 ```bash
-git add supabase/migrations/20261229200000_corriger_vente_rapide.sql supabase/tests/corriger_vente_rapide.test.sql supabase/tests/fixtures/vente_rapide_schema.sql docs/superpowers/specs/2026-12-29-correction-ventes-rapides-design.md docs/superpowers/plans/2026-12-29-correction-ventes-rapides.md
+git add supabase/migrations/20261229195937_corriger_vente_rapide.sql supabase/tests/corriger_vente_rapide.test.sql supabase/tests/fixtures/vente_rapide_schema.sql docs/superpowers/specs/2026-12-29-correction-ventes-rapides-design.md docs/superpowers/plans/2026-12-29-correction-ventes-rapides.md
 git commit -m "feat(caisse): RPC de correction des ventes rapides"
 ```
 
@@ -2184,7 +2184,7 @@ Présenter la migration et les résultats des tests SQL. **S'arrêter jusqu'à u
 
 - [ ] **Étape 4 : appliquer la migration, puis la contrôler**
 
-Appliquer uniquement `20261229200000_corriger_vente_rapide.sql`, puis vérifier en lecture seule :
+Appliquer uniquement `20261229195937_corriger_vente_rapide.sql`, puis vérifier en lecture seule :
 
 ```sql
 SELECT to_regclass('public.vente_rapide_corrections') IS NOT NULL AS table_ok,

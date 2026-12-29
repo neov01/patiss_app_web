@@ -7,6 +7,7 @@ import { AuthContextError, requireOpenSalesSession, requireRoleContext } from '@
 import { createClient as createSupabaseAdminClient } from '@supabase/supabase-js'
 import { randomUUID } from 'crypto'
 import { addLoyaltyPoints, calculateLoyaltyPoints } from '@/lib/domain/loyalty'
+import { refundedSaleDeleteMessage } from '@/lib/domain/refunds'
 import { getPhoneSearchCandidates, normalizeCustomerPhone } from '@/lib/domain/phone'
 import { buildIlikeOrFilter } from '@/lib/domain/postgrest-search'
 
@@ -1186,7 +1187,7 @@ export async function deleteOrderPayment(paymentId: string, orderId: string) {
 
         if (deleteErr) {
             console.error('Erreur lors de la suppression du paiement:', deleteErr)
-            return { error: deleteErr.message }
+            return { error: refundedSaleDeleteMessage(deleteErr) ?? deleteErr.message }
         }
 
         revalidatePath('/commandes')
@@ -1579,7 +1580,7 @@ export async function deleteVitrineSale(transactionId: string) {
             p_organization_id: organizationId
         })
 
-        if (error) return { error: error.message }
+        if (error) return { error: refundedSaleDeleteMessage(error) ?? error.message }
 
         revalidatePath('/commandes')
         revalidatePath('/dashboard')
