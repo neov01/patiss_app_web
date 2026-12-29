@@ -30,7 +30,7 @@ export type DailyReportData = {
   tomorrow: { count: number; firstPickupAt: string | null; remaining: number } | null
   stockAlerts: { name: string; current: number; threshold: number; unit: string }[]
   pendingTotal: number
-  breakdown: { ventesDirectes: number; acomptes: number; soldes: number }
+  breakdown: { ventesDirectes: number; acomptes: number; soldes: number; remboursements: number }
   caisse: {
     openerName: string
     openerRole: string

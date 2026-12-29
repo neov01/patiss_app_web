@@ -57,6 +57,13 @@ describe('DailyReportEmail', () => {
     expect(html).toContain('Détails de la caisse')
   })
 
+  it('affiche les remboursements seulement quand il y en a', async () => {
+    expect(await renderDailyReportEmail(dailyFixture)).not.toContain('Remboursements')
+    const html = await renderDailyReportEmail({ ...dailyFixture, breakdown: { ...dailyFixture.breakdown, remboursements: 4000 } })
+    expect(html).toContain('Remboursements (déduits du total)')
+    expect(html).toContain('-4 000')
+  })
+
   it('annonce l’absence de retrait demain', async () => {
     const html = await renderDailyReportEmail({ ...dailyFixture, tomorrow: { count: 0, firstPickupAt: null, remaining: 0 } })
     expect(html).toContain('Aucun retrait prévu demain.')

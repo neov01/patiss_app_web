@@ -24,7 +24,7 @@ const EMPTY_BREAKDOWN: PaymentBreakdown = {
 const LEGACY_PAYMENT_METHODS: Record<string, CanonicalPaymentMethod> = {
   especes: 'Espèces',
   cash: 'Espèces',
-  mobile_money: 'Orange Money',
+  mobile_money: 'MTN MOMO', // code enregistré pour MTN par normalize_payment_method
   orange_money: 'Orange Money',
   orange: 'Orange Money',
   mtn_momo: 'MTN MOMO',

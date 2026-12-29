@@ -36,7 +36,7 @@ export const dailyFixture: DailyReportData = {
     { name: 'Crème liquide', current: 1.5, threshold: 3, unit: 'L' },
   ],
   pendingTotal: 134_500,
-  breakdown: { ventesDirectes: 340_500, acomptes: 96_500, soldes: 50_000 },
+  breakdown: { ventesDirectes: 340_500, acomptes: 96_500, soldes: 50_000, remboursements: 0 },
   caisse: {
     openerName: 'Awa', openerRole: 'Vendeur', openedAt: '2026-11-14T07:02:00.000Z',
     closerName: 'Koffi', closerRole: 'Gérant', closedAt: '2026-11-14T20:14:00.000Z',

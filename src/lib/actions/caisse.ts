@@ -4,7 +4,11 @@ import { AuthContextError, requireOpenSalesSession, requireRoleContext } from '@
 import { addLoyaltyPoints, calculateLoyaltyPoints } from '@/lib/domain/loyalty'
 import { getFinalPaymentMethod, type PaymentDetails } from '@/lib/domain/payments'
 import { getPhoneSearchCandidates, normalizeCustomerPhone } from '@/lib/domain/phone'
+import { buildIlikeOrFilter } from '@/lib/domain/postgrest-search'
+import { refundErrorMessage, toRefundableSales, type RefundableSale, type RefundCandidateRow } from '@/lib/domain/refunds'
+import { PaymentMethod } from '@/lib/schemas/transactions'
 import { revalidatePath } from 'next/cache'
+import { z } from 'zod'
 
 type EncaisserAtomicArgs = {
     p_transaction_id: string
@@ -173,59 +177,115 @@ export async function encaisserTransaction(payload: EncaisserPayload) {
     }
 }
 
-export async function rembourserTransaction(payload: {
-    originalTransactionId: string
-    amount: number
-    reason: string
-    paymentMethod: string
-}) {
+const RefundSchema = z.object({
+    refundId: z.string().uuid(),
+    originalTransactionId: z.string().uuid(),
+    amount: z.number().positive(),
+    reason: z.string().trim().min(3).max(500),
+    paymentMethod: PaymentMethod,
+})
+
+type RefundRpcClient = {
+    rpc(
+        fn: 'rembourser_transaction_atomic',
+        args: {
+            p_refund_id: string
+            p_transaction_id: string
+            p_amount: number
+            p_payment_method: string
+            p_reason: string
+        }
+    ): Promise<{ data: string | null; error: { code?: string; message?: string } | null }>
+}
+
+/**
+ * Enregistre un remboursement. Le plafond, le rôle et l'organisation sont vérifiés
+ * par la RPC, seule autorisée à écrire un REMBOURSEMENT. `refundId` est généré par
+ * l'écran : un double envoi ne rembourse qu'une fois.
+ */
+export async function rembourserTransaction(payload: z.input<typeof RefundSchema>) {
     try {
         const context = await requireRoleContext(['gerant', 'super_admin'])
         await requireOpenSalesSession(context)
-        const { supabase, userId, organizationId } = context
 
-        // Vérifier que la transaction originale appartient à l'organisation
-        const { data: originalTx } = await supabase
-            .from('transactions')
-            .select('id, amount, organization_id, client_name, customer_id')
-            .eq('id', payload.originalTransactionId)
-            .eq('organization_id', organizationId)
-            .is('deleted_at', null)
-            .single()
+        const parsed = RefundSchema.safeParse(payload)
+        if (!parsed.success) return { error: 'Remboursement invalide : vérifiez le montant, le moyen de paiement et le motif (3 caractères minimum).' }
 
-        if (!originalTx) return { error: "Transaction originale introuvable ou hors organisation" }
-        if (payload.amount > originalTx.amount) {
-            return { error: `Le montant du remboursement (${payload.amount}) ne peut pas dépasser la transaction originale (${originalTx.amount})` }
-        }
+        const { refundId, originalTransactionId, amount, reason, paymentMethod } = parsed.data
+        const { error } = await (context.supabase as unknown as RefundRpcClient).rpc('rembourser_transaction_atomic', {
+            p_refund_id: refundId,
+            p_transaction_id: originalTransactionId,
+            p_amount: amount,
+            p_payment_method: paymentMethod,
+            p_reason: reason,
+        })
 
-        // Insérer la transaction de remboursement (montant négatif)
-        const { error: refundError } = await supabase
-            .from('transactions')
-            .insert({
-                organization_id: organizationId,
-                order_id: null,
-                customer_id: originalTx.customer_id,
-                client_name: originalTx.client_name,
-                amount: -Math.abs(payload.amount),
-                payment_method: payload.paymentMethod,
-                payment_details: { [payload.paymentMethod]: payload.amount },
-                label_type: 'REMBOURSEMENT',
-                created_by: userId,
-            })
-
-        if (refundError) {
-            console.error("Erreur remboursement:", refundError)
-            return { error: "Erreur lors du remboursement" }
+        if (error) {
+            console.error('Erreur remboursement:', error.code)
+            return { error: refundErrorMessage(error) }
         }
 
         revalidatePath('/caisse')
         revalidatePath('/dashboard')
+        revalidatePath('/commandes')
         return { success: true }
     } catch (e: unknown) {
         if (e instanceof AuthContextError) return { error: e.message }
-        const msg = e instanceof Error ? e.message : 'Erreur inattendue'
-        console.error("Erreur remboursement:", msg)
-        return { error: msg }
+        console.error('Erreur remboursement inattendue')
+        return { error: "Le remboursement n'a pas été enregistré. Réessayez." }
+    }
+}
+
+const REFUNDABLE_SALES_LIMIT = 100
+
+/** Ventes récentes encore remboursables, ou recherche par client, référence ou numéro de commande. */
+export async function getRefundableSales(search = ''): Promise<{ sales: RefundableSale[] } | { error: string }> {
+    try {
+        const { supabase, organizationId } = await requireRoleContext(['gerant', 'super_admin'])
+
+        let query = supabase
+            .from('transactions')
+            .select('id, created_at, client_name, reference_code, amount, payment_method, payment_details, order_id, orders(order_number, status, deleted_at)')
+            .eq('organization_id', organizationId)
+            .in('label_type', ['ACOMPTE', 'SOLDE', 'VENTE_DIRECTE'])
+            .eq('is_historical', false)
+            .is('deleted_at', null)
+            .gt('amount', 0)
+
+        const term = search.trim().slice(0, 80)
+        if (term.length >= 2) {
+            const filters = [buildIlikeOrFilter(['client_name', 'reference_code'], term)]
+            const orderFilter = buildIlikeOrFilter(['order_number'], term)
+            if (orderFilter) {
+                const { data: orders } = await supabase
+                    .from('orders')
+                    .select('id')
+                    .eq('organization_id', organizationId)
+                    .or(orderFilter)
+                    .limit(20)
+                if (orders?.length) filters.push(`order_id.in.(${orders.map(order => order.id).join(',')})`)
+            }
+            const orFilter = filters.filter(Boolean).join(',')
+            if (orFilter) query = query.or(orFilter)
+        }
+
+        const { data: rows, error } = await query
+            .order('created_at', { ascending: false })
+            .limit(REFUNDABLE_SALES_LIMIT)
+        if (error) return { error: 'Impossible de charger les ventes.' }
+        if (!rows?.length) return { sales: [] }
+
+        const { data: refunds, error: refundsError } = await supabase
+            .from('transactions')
+            .select('refund_of_transaction_id, amount')
+            .eq('organization_id', organizationId)
+            .in('refund_of_transaction_id', rows.map(row => row.id))
+        if (refundsError) return { error: 'Impossible de charger les remboursements.' }
+
+        return { sales: toRefundableSales(rows as unknown as RefundCandidateRow[], refunds ?? []) }
+    } catch (e: unknown) {
+        if (e instanceof AuthContextError) return { error: e.message }
+        return { error: 'Impossible de charger les ventes.' }
     }
 }
 

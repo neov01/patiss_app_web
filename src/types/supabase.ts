@@ -920,6 +920,8 @@ export type Database = {
           payment_details: Json | null
           payment_method: string
           reference_code: string | null
+          refund_of_transaction_id: string | null
+          refund_reason: string | null
         }
         Insert: {
           amount: number
@@ -937,6 +939,8 @@ export type Database = {
           payment_details?: Json | null
           payment_method: string
           reference_code?: string | null
+          refund_of_transaction_id?: string | null
+          refund_reason?: string | null
         }
         Update: {
           amount?: number
@@ -954,6 +958,8 @@ export type Database = {
           payment_details?: Json | null
           payment_method?: string
           reference_code?: string | null
+          refund_of_transaction_id?: string | null
+          refund_reason?: string | null
         }
         Relationships: [
           {
