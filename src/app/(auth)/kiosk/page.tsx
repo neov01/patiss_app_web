@@ -4,8 +4,7 @@ import { useState, useEffect, useCallback, Suspense } from 'react'
 import { useRouter, useSearchParams } from 'next/navigation'
 import { toast } from 'sonner'
 import { CakeSlice, Delete, Loader2, Store } from 'lucide-react'
-import type { Profile } from '@/types/supabase'
-import { loginWithPin, verifyKioskCode, getKioskProfiles, logoutKiosk } from '@/lib/actions/auth'
+import { loginWithPin, verifyKioskCode, getKioskProfiles, logoutKiosk, type KioskProfile } from '@/lib/actions/auth'
 import { createClient } from '@/lib/supabase/client'
 import { motion, AnimatePresence } from 'framer-motion'
 
@@ -24,8 +23,8 @@ function KioskContent() {
     const [boutiqueCode, setBoutiqueCode] = useState('')
     const [verifyingCode, setVerifyingCode] = useState(false)
     
-    const [profiles, setProfiles] = useState<Profile[]>([])
-    const [selected, setSelected] = useState<Profile | null>(null)
+    const [profiles, setProfiles] = useState<KioskProfile[]>([])
+    const [selected, setSelected] = useState<KioskProfile | null>(null)
     const [pin, setPin] = useState('')
     const [loading, setLoading] = useState(false)
     const [checking, setChecking] = useState(false)
@@ -37,8 +36,11 @@ function KioskContent() {
         async function fetchProfiles() {
             setLoading(true)
             const res = await getKioskProfiles(kioskOrgId!)
-            if (res.success && res.profiles) {
+            if (res.success) {
                 setProfiles(res.profiles)
+            } else if (res.needsShopCode) {
+                setKioskOrgId(null)
+                toast.info(res.error)
             } else {
                 toast.error(res.error || 'Erreur lors du chargement des profils')
             }
@@ -71,6 +73,11 @@ function KioskContent() {
         if (res.success) {
             toast.success(`Bienvenue ${selected.full_name} !`)
             router.push('/dashboard')
+        } else if (res.needsShopCode) {
+            setSelected(null)
+            setPin('')
+            setKioskOrgId(null)
+            toast.info(res.error)
         } else {
             toast.error(res.error || 'Erreur de connexion')
             setPin('')
