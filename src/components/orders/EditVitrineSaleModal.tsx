@@ -173,10 +173,12 @@ export default function EditVitrineSaleModal({ sale, products, currency, onClose
                 <div style={{ fontWeight: 700 }}>{line.name}</div>
                 <div style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>{money(line.unitPrice)}</div>
               </div>
-              <button type="button" aria-label={`Diminuer la quantité de ${line.name}`} disabled={line.quantity <= 1} onClick={() => setQuantity(line.key, line.quantity - 1)} style={{ ...iconButton, opacity: line.quantity <= 1 ? 0.5 : 1 }}><Minus size={18} /></button>
-              <span aria-live="polite" style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{line.quantity}</span>
-              <button type="button" aria-label={`Augmenter la quantité de ${line.name}`} onClick={() => setQuantity(line.key, line.quantity + 1)} style={iconButton}><Plus size={18} /></button>
-              <button type="button" aria-label={`Retirer ${line.name}`} onClick={() => { setError(''); setLines(prev => prev.filter(l => l.key !== line.key)) }} style={{ ...iconButton, color: 'var(--color-error)' }}><Trash2 size={18} /></button>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                <button type="button" aria-label={`Diminuer la quantité de ${line.name}`} disabled={line.quantity <= 1} onClick={() => setQuantity(line.key, line.quantity - 1)} style={{ ...iconButton, opacity: line.quantity <= 1 ? 0.5 : 1 }}><Minus size={18} /></button>
+                <span aria-live="polite" style={{ minWidth: 28, textAlign: 'center', fontWeight: 800 }}>{line.quantity}</span>
+                <button type="button" aria-label={`Augmenter la quantité de ${line.name}`} onClick={() => setQuantity(line.key, line.quantity + 1)} style={iconButton}><Plus size={18} /></button>
+                <button type="button" aria-label={`Retirer ${line.name}`} onClick={() => { setError(''); setLines(prev => prev.filter(l => l.key !== line.key)) }} style={{ ...iconButton, color: 'var(--color-error)' }}><Trash2 size={18} /></button>
+              </div>
             </div>
           ))}
         </div>
@@ -195,7 +197,7 @@ export default function EditVitrineSaleModal({ sale, products, currency, onClose
               type="button"
               aria-pressed={method === option}
               onClick={() => { setError(''); setMethod(option) }}
-              style={{ ...control, padding: '0 14px', ...(method === option ? { background: 'var(--color-secondary)', borderColor: 'var(--color-secondary)', color: 'white' } : {}) }}
+              style={{ ...control, padding: '0 14px', ...(method === option ? { background: 'var(--color-secondary)', border: '1.5px solid var(--color-secondary)', color: 'white' } : {}) }}
             >
               {option === 'MIXTE' ? 'Mixte' : option}
             </button>
@@ -245,7 +247,7 @@ export default function EditVitrineSaleModal({ sale, products, currency, onClose
 
         <div style={{ display: 'flex', gap: 12, flexWrap: 'wrap' }}>
           <button type="button" onClick={onClose} disabled={saving} style={{ ...control, flex: '1 1 140px' }}>Annuler</button>
-          <button type="button" onClick={handleSave} disabled={saving} style={{ ...control, flex: '2 1 220px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'var(--color-primary)', borderColor: 'var(--color-primary)', color: 'white' }}>
+          <button type="button" onClick={handleSave} disabled={saving} style={{ ...control, flex: '2 1 220px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: 8, background: 'var(--color-primary)', border: '1.5px solid var(--color-primary)', color: 'white' }}>
             {saving && <Loader2 size={18} className="animate-spin" aria-hidden="true" />}
             {saving ? 'Enregistrement…' : 'Enregistrer la correction'}
           </button>
