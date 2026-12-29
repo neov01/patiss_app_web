@@ -747,6 +747,10 @@ INSERT INTO public.transaction_items (id, transaction_id, name, quantity, unit_p
 VALUES ('aaaaaaaa-0000-4000-8000-000000000004', 'aaaaaaaa-0000-4000-8000-000000000003', 'x', 1, 1000);
 ```
 
+> **Constaté à l'exécution (2026-12-29) :** le connecteur exécute les appels « parallèles » en série. A et B ci-dessous ne se chevauchent donc pas et ne prouvent rien.
+> Méthode retenue : lancer A par une tâche `pg_cron` temporaire, attendre dans la seconde connexion que `pg_stat_activity` montre A en `PgSleep`, puis tenter B ou C en mesurant l'attente. Utiliser une pâtisserie temporaire, pour ne fermer aucune session existante, puis tout retirer, extension comprise.
+> Résultats : B attend 10,8 s puis `PC002` ; une clôture attend 10,1 s la fin de la correction ; une correction lancée pendant une clôture attend 9,9 s puis `PC001`, vente inchangée.
+
 Envoyer A et B dans le même message, avec deux appels `execute_sql` parallèles :
 
 ```sql
