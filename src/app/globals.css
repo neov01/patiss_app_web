@@ -768,3 +768,21 @@ h1, h2, h3, h4, .font-display {
   .crm-metric:nth-child(3) { border-left: none; }
   .crm-metric:nth-child(n+3) { border-top: 1px solid #E6D8CA; }
 }
+
+/* ── Commandes : en-tête, onglets et filtres ── */
+.orders-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.orders-action { display: flex; align-items: center; justify-content: center; gap: 6px; min-height: 40px; padding: 0 18px; font-size: 0.85rem; white-space: nowrap; }
+.orders-tabs { display: flex; flex-wrap: wrap; gap: 8px 16px; border-bottom: 2px solid var(--color-border); }
+.orders-tab { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 1rem; }
+.orders-tabs-audit { display: flex; align-items: center; justify-content: center; gap: 6px; margin-left: auto; }
+.orders-segments { display: flex; gap: 4px; padding: 4px; background: white; border: 1.5px solid var(--color-border); border-radius: 24px; }
+@media (max-width: 767px) {
+  .orders-actions { width: 100%; }
+  .orders-action { flex: 1 1 auto; min-height: 48px; padding: 0 8px; font-size: 0.8rem; }
+  .orders-tabs { gap: 8px 4px; }
+  .orders-tab { flex: 1 1 auto; flex-direction: column; justify-content: center; gap: 4px; min-height: 56px; padding: 8px 2px; font-size: 0.85rem; white-space: nowrap; }
+  .orders-tab svg { display: none; }
+  .orders-tabs-audit { order: -1; flex: 1 1 100%; }
+  .orders-segments { flex-wrap: wrap; }
+  .orders-segments > button { flex: 1 1 auto; min-height: 40px; }
+}

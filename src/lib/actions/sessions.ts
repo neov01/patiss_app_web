@@ -1,8 +1,10 @@
 'use server'
 
 import { revalidatePath } from 'next/cache'
+import type { SupabaseClient } from '@supabase/supabase-js'
 import { closeSingleSession } from './session-utils'
 import { calculateCaisseMetrics, type CaisseTransactionInput } from '@/lib/domain/caisse-metrics'
+import { sumCashOutflows } from '@/lib/domain/expenses'
 import { AuthContextError, requireOrgRole } from '@/lib/auth/organization-context'
 
 function getErrorMessage(err: unknown) {
@@ -92,6 +94,10 @@ export type SessionClosingPreview = {
     openedAt: string
     totalRevenue: number
     totalCash: number
+    /** Espèces sorties du tiroir pendant la session (régie dépenses). */
+    cashOutflows: number
+    /** Espèces encaissées moins les sorties : ce que le comptage doit trouver. */
+    expectedCash: number
     totalMobileMoney: number
     transactionCount: number
     totalPending: number
@@ -120,7 +126,11 @@ export async function getSessionClosingPreviewAction(): Promise<
         // Mêmes périmètres que la clôture : pas d'imports historiques, rien de daté après « maintenant ».
         const closingWindowEnd = new Date().toISOString()
 
-        const [{ data: transactions, error: txError }, { data: orders, error: orderError }] = await Promise.all([
+        const [
+            { data: transactions, error: txError },
+            { data: orders, error: orderError },
+            { data: outflows, error: outflowError },
+        ] = await Promise.all([
             supabase
                 .from('transactions')
                 .select('amount, payment_method, payment_details, label_type')
@@ -136,16 +146,26 @@ export async function getSessionClosingPreviewAction(): Promise<
                 .is('deleted_at', null)
                 .eq('is_historical', false)
                 .gte('created_at', session.opened_at),
+            // Table absente des types générés
+            (supabase as unknown as SupabaseClient)
+                .from('cash_outflows')
+                .select('amount')
+                .eq('organization_id', organizationId)
+                .eq('sales_session_id', session.id),
         ])
-        if (txError || orderError) return { success: false, error: (txError || orderError)!.message }
+        const readError = txError || orderError || outflowError
+        if (readError) return { success: false, error: readError.message }
 
         const metrics = calculateCaisseMetrics((transactions ?? []) as unknown as CaisseTransactionInput[], orders ?? [])
+        const cashOutflows = sumCashOutflows(outflows ?? [])
         return {
             success: true,
             preview: {
                 openedAt: session.opened_at,
                 totalRevenue: metrics.totalRevenue,
                 totalCash: metrics.totalCash,
+                cashOutflows,
+                expectedCash: metrics.totalCash - cashOutflows,
                 totalMobileMoney: metrics.totalMobileMoney,
                 transactionCount: (transactions ?? []).length,
                 totalPending: metrics.totalPending,
