@@ -1,6 +1,6 @@
 // src/lib/actions/session-utils.test.ts
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { callsTo, createSupabaseFake, hasOp, isSingle } from '@/test/supabase-fake'
+import { callsTo, createSupabaseFake, hasOp, isSingle, type FakeResult } from '@/test/supabase-fake'
 
 const state = vi.hoisted(() => {
   process.env.RESEND_API_KEY = 're_test_cle_factice_123'
@@ -96,6 +96,68 @@ describe('closeSingleSession : e-mail de clôture', () => {
     state.client = fake.client
     const result = await closeSingleSession('session-1', null, SESSION)
     expect(result).toMatchObject({ success: true, emailSent: false, reason: 'No manager email found' })
+    expect(state.send).not.toHaveBeenCalled()
+  })
+})
+
+describe('closeSingleSession : correction pendant la clôture', () => {
+  const sale = (method: string) => ({ amount: 1000, payment_method: 'cash', payment_details: { [method]: 1000 }, label_type: 'VENTE_DIRECTE' })
+  const isTotalsRead = (ops: Array<[string, unknown[]]>) =>
+    ops.some(([op, args]) => op === 'select' && args[0] === 'amount, payment_method, payment_details, label_type')
+
+  function setup(counts: Array<number | null>, secondRead: FakeResult) {
+    let countCall = 0
+    let totalsRead = 0
+    const fake = createSupabaseFake({
+      profiles: call => (isSingle(call)
+        ? { data: { id: 'manager-1', full_name: 'Koffi', role_slug: 'gerant' }, error: null }
+        : { data: [], error: null }),
+      vente_rapide_corrections: () => {
+        const count = counts[countCall++]
+        return count === null ? { data: null, error: { message: 'indisponible' } } : { data: null, error: null, count }
+      },
+      transactions: call => {
+        if (!isTotalsRead(call.ops)) return { data: [], error: null }
+        totalsRead += 1
+        return totalsRead === 1 ? { data: [sale('Espèces')], error: null } : secondRead
+      },
+    })
+    state.client = fake.client
+    state.send = vi.fn(async () => ({ data: { id: 'email-1' }, error: null }))
+    return { fake, reads: () => totalsRead }
+  }
+
+  const updates = (fake: ReturnType<typeof createSupabaseFake>) =>
+    callsTo(fake.calls, 'sales_sessions')
+      .flatMap(call => call.ops.filter(([op]) => op === 'update').map(([, args]) => args[0] as Record<string, unknown>))
+
+  it('ne recalcule rien sans nouvelle correction', async () => {
+    const { fake, reads } = setup([2, 2], { data: [], error: null })
+    await closeSingleSession('session-1', null, SESSION)
+    expect(reads()).toBe(1)
+    expect(updates(fake)).toHaveLength(1)
+  })
+
+  it('fige les totaux corrigés', async () => {
+    const { fake } = setup([0, 1], { data: [sale('Wave')], error: null })
+    const result = await closeSingleSession('session-1', null, SESSION)
+    expect(result).toMatchObject({ success: true, emailSent: true })
+    const last = updates(fake).at(-1)
+    expect(last).toMatchObject({ total_cash: 0, total_mobile_money: 1000 })
+    expect(last?.metrics_snapshot).toMatchObject({ totalEspeces: 0, totalWave: 1000 })
+  })
+
+  it('recalcule par prudence si le comptage échoue', async () => {
+    const { reads } = setup([null, 0], { data: [sale('Espèces')], error: null })
+    await closeSingleSession('session-1', null, SESSION)
+    expect(reads()).toBe(2)
+  })
+
+  it("n'envoie pas de rapport faux si le recalcul échoue", async () => {
+    vi.spyOn(console, 'error').mockImplementationOnce(() => {})
+    setup([0, 1], { data: null, error: { message: 'réseau' } })
+    const result = await closeSingleSession('session-1', null, SESSION)
+    expect(result).toMatchObject({ success: true, emailSent: false })
     expect(state.send).not.toHaveBeenCalled()
   })
 })

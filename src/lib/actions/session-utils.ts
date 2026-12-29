@@ -40,6 +40,20 @@ function getRelation<T>(relation: T | T[] | null | undefined): T | null {
     return relation ?? null
 }
 
+/** Nombre de corrections de ventes rapides de la session ; null si illisible. */
+async function countSessionCorrections(
+    supabaseAdmin: ReturnType<typeof createAdminClient>,
+    orgId: string,
+    sessionId: string
+): Promise<number | null> {
+    const { count, error } = await supabaseAdmin
+        .from('vente_rapide_corrections')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', orgId)
+        .eq('session_id', sessionId)
+    return error ? null : count ?? 0
+}
+
 /**
  * Logique centrale de clôture d'une session de vente.
  * Calcule les métriques, met à jour la base de données et envoie le rapport par email.
@@ -81,9 +95,12 @@ export async function closeSingleSession(
     // Fin de la fenêtre de clôture : rien de daté après « maintenant » n'appartient à la session.
     const closingWindowEnd = new Date().toISOString()
 
+    // Compté AVANT la lecture des ventes : une correction validée ensuite sera détectée.
+    const correctionsBefore = await countSessionCorrections(supabaseAdmin, orgId, sessionId)
+
     // Récupération des transactions depuis l'ouverture de la session.
     // Les imports historiques (commandes papier) ne sont pas passés par cette caisse.
-    const { data: periodTransactions } = await supabaseAdmin
+    const readTransactions = () => supabaseAdmin
         .from('transactions')
         .select('amount, payment_method, payment_details, label_type')
         .eq('organization_id', orgId)
@@ -91,6 +108,7 @@ export async function closeSingleSession(
         .eq('is_historical', false)
         .gte('created_at', sessionStart)
         .lte('created_at', closingWindowEnd)
+    const { data: periodTransactions } = await readTransactions()
 
     // Récupération des commandes depuis l'ouverture de la session (hors imports historiques)
     const { data: periodOrders } = await supabaseAdmin
@@ -104,24 +122,7 @@ export async function closeSingleSession(
     const transactions = periodTransactions ?? []
     const orders = periodOrders ?? []
 
-    const metrics = calculateCaisseMetrics(transactions, orders)
-    const {
-        paymentBreakdown,
-        totalCash,
-        totalMobileMoney,
-        totalRevenue,
-        totalAcomptes,
-        totalSoldes,
-        totalVentesDirectes,
-        totalPending,
-        totalOrders,
-        completedOrders,
-    } = metrics
-    const totalEspeces = paymentBreakdown['Espèces']
-    const totalOrangeMoney = paymentBreakdown['Orange Money']
-    const totalWave = paymentBreakdown.Wave
-    const totalMtnMomo = paymentBreakdown['MTN MOMO']
-    const totalMoovMoney = paymentBreakdown['Moov Money']
+    let metrics = calculateCaisseMetrics(transactions, orders)
     const currency = org?.currency_symbol ?? ''
 
     // 3. VÉRIFICATION DES STOCKS BAS — filtre côté serveur pour comparer deux colonnes
@@ -154,6 +155,31 @@ export async function closeSingleSession(
         cycleId: activeExpenseCycle?.id ?? null,
     }
 
+    const sessionTotals = (m: typeof metrics) => ({
+        total_cash: m.totalCash,
+        total_mobile_money: m.totalMobileMoney,
+        total_orders: m.totalOrders,
+        metrics_snapshot: {
+            totalRevenue: m.totalRevenue,
+            totalCash: m.totalCash,
+            totalMobileMoney: m.totalMobileMoney,
+            totalEspeces: m.paymentBreakdown['Espèces'],
+            totalOrangeMoney: m.paymentBreakdown['Orange Money'],
+            totalWave: m.paymentBreakdown.Wave,
+            totalMtnMomo: m.paymentBreakdown['MTN MOMO'],
+            totalMoovMoney: m.paymentBreakdown['Moov Money'],
+            totalAcomptes: m.totalAcomptes,
+            totalSoldes: m.totalSoldes,
+            totalVentesDirectes: m.totalVentesDirectes,
+            totalPending: m.totalPending,
+            totalOrders: m.totalOrders,
+            completedOrders: m.completedOrders,
+            alertItems,
+            expenses: expensesSummary,
+            generatedAt: new Date().toISOString(),
+        },
+    })
+
     // 4. CLÔTURE OFFICIELLE EN DB
     const { error: updateError } = await supabaseAdmin
         .from('sales_sessions')
@@ -161,17 +187,7 @@ export async function closeSingleSession(
             status: 'closed',
             closed_at: new Date().toISOString(),
             closed_by: closedBy,
-            total_cash: totalCash,
-            total_mobile_money: totalMobileMoney,
-            total_orders: totalOrders,
-            metrics_snapshot: {
-                totalRevenue, totalCash, totalMobileMoney,
-                totalEspeces, totalOrangeMoney, totalWave, totalMtnMomo, totalMoovMoney,
-                totalAcomptes, totalSoldes, totalVentesDirectes,
-                totalPending, totalOrders, completedOrders, alertItems,
-                expenses: expensesSummary,
-                generatedAt: new Date().toISOString()
-            }
+            ...sessionTotals(metrics),
         })
         .eq('id', sessionId)
         .eq('organization_id', orgId)
@@ -182,6 +198,29 @@ export async function closeSingleSession(
     if (updateError) {
         console.error('Error closing session in DB:', updateError)
         return { sessionId, success: false, error: updateError.message }
+    }
+
+    // 4b. CORRECTION PENDANT LA CLÔTURE
+    // La fermeture a attendu toute correction en cours (verrou de la RPC) et les
+    // suivantes sont refusées : ce second comptage est donc définitif.
+    const correctionsAfter = await countSessionCorrections(supabaseAdmin, orgId, sessionId)
+    if (correctionsBefore === null || correctionsAfter === null || correctionsBefore !== correctionsAfter) {
+        const { data: freshTransactions, error: freshError } = await readTransactions()
+        let recalculationFailed = Boolean(freshError)
+        if (!freshError) {
+            metrics = calculateCaisseMetrics(freshTransactions ?? [], orders)
+            const { error: totalsError } = await supabaseAdmin
+                .from('sales_sessions')
+                .update(sessionTotals(metrics))
+                .eq('id', sessionId)
+                .eq('organization_id', orgId)
+                .eq('status', 'closed')
+            recalculationFailed = Boolean(totalsError)
+        }
+        if (recalculationFailed) {
+            console.error('[cloture] recalcul des totaux impossible après une correction', { sessionId })
+            return { sessionId, success: true, emailSent: false, reason: 'Totaux à vérifier : recalcul impossible après une correction' }
+        }
     }
 
     // 5. ENVOI DU RAPPORT PAR EMAIL
