@@ -4,8 +4,10 @@ import { useState, useMemo, useEffect, useCallback } from 'react'
 import { useRouter } from 'next/navigation'
 import { toast } from 'sonner'
 import { useActionFeedback } from '@/hooks/useActionFeedback'
-import { ShoppingBag, Plus, Trash2, AlertTriangle, Wallet, Loader2, BadgeCheck, CheckCircle2, Search, SlidersHorizontal, X, Eye, Phone, Clock, CalendarDays, Star, Siren, ListTodo, History, Zap, ArchiveRestore, Upload, CreditCard, User } from 'lucide-react'
+import { ShoppingBag, Plus, Trash2, AlertTriangle, Wallet, Loader2, BadgeCheck, CheckCircle2, Search, SlidersHorizontal, X, Eye, Phone, Clock, CalendarDays, Star, Siren, ListTodo, History, Zap, ArchiveRestore, Upload, CreditCard, User, Pencil } from 'lucide-react'
 import { updateOrderStatus, softDeleteOrder, getHistoricalOrders, getVitrineSales, deleteVitrineSale } from '@/lib/actions/orders'
+import EditVitrineSaleModal from './EditVitrineSaleModal'
+import { canCorrectVenteRapide, isMixedPayment } from '@/lib/domain/vente-rapide-correction'
 import NewOrderModal from './NewOrderModal'
 import OrderDrawer, { type OrderPayment } from './OrderDrawer'
 import HistoricalImportModal from './HistoricalImportModal'
@@ -65,6 +67,8 @@ export interface VitrineSaleTransaction {
     created_by: string | null
     payment_method: string | null
     payment_details: unknown
+    is_historical?: boolean | null
+    corrected_at?: string | null
     client_name: string | null
     label_type: string | null
     transaction_items?: TransactionItem[]
@@ -165,6 +169,7 @@ export default function OrdersClient({
     roleSlug,
     canImportHistory = false,
     isSessionOpen = false,
+    sessionOpenedAt = null,
     initialVitrineSales = [],
     initialVitrineCount = 0,
     initialVitrineHasMore = false
@@ -176,6 +181,7 @@ export default function OrdersClient({
     roleSlug: string;
     canImportHistory?: boolean;
     isSessionOpen?: boolean;
+    sessionOpenedAt?: string | null;
     initialVitrineSales?: VitrineSaleTransaction[];
     initialVitrineCount?: number;
     initialVitrineHasMore?: boolean;
@@ -189,6 +195,7 @@ export default function OrdersClient({
     const [showImportModal, setShowImportModal] = useState(false)
     const { isPending, renderFeedback } = useActionFeedback()
     const [orderToDelete, setOrderToDelete] = useState<{id: string, name: string} | null>(null)
+    const [vitrineToEdit, setVitrineToEdit] = useState<VitrineSaleTransaction | null>(null)
     const [vitrineToDelete, setVitrineToDelete] = useState<{id: string, amount: number, clientName: string | null} | null>(null)
     const [deletingId, setDeletingId] = useState<string | null>(null)
     
@@ -1444,6 +1451,21 @@ export default function OrdersClient({
                 </div>
             )}
 
+            {vitrineToEdit && (
+                <EditVitrineSaleModal
+                    key={vitrineToEdit.id}
+                    sale={vitrineToEdit}
+                    products={products}
+                    currency={currency}
+                    onClose={() => setVitrineToEdit(null)}
+                    onSaved={() => {
+                        setVitrineToEdit(null)
+                        // Recharge avec les filtres actifs ; la revalidation serveur
+                        // seule rétablirait la liste non filtrée.
+                        loadVitrineSales(1, true)
+                    }}
+                />
+            )}
             {/* --- MODAL CRÉATION COMMANDE --- */}
             <NewOrderModal
                 open={showModal}
@@ -1815,7 +1837,7 @@ export default function OrdersClient({
                 <div style={{ flex: 2 }}>Date / Heure</div>
                 <div style={{ flex: 2 }}>Articles</div>
                 <div style={{ flex: 1.5 }}>Enregistré par</div>
-                <div style={{ width: '60px', textAlign: 'center' }}>Action</div>
+                <div style={{ width: '112px', textAlign: 'center' }}>Action</div>
             </div>
         )
     }
@@ -1830,6 +1852,26 @@ export default function OrdersClient({
         }) : '—'
         const shortId = tx.id.substring(0, 8).toUpperCase()
         const isDeleting = deletingId === tx.id
+        const canCorrect = canCorrectVenteRapide(tx, { roleSlug, sessionOpenedAt, isConsultationMode })
+        const canDelete = roleSlug === 'gerant' || roleSlug === 'super_admin'
+        // Un paiement mixte est stocké « cash » : on affiche sa vraie nature.
+        const paymentLabel = isMixedPayment(tx) ? 'MIXTE' : tx.payment_method?.toUpperCase()
+        const correctedBadge = tx.corrected_at ? (
+            <span className="badge" style={{ background: 'var(--color-badge-warning-bg)', color: 'var(--color-badge-warning-text)' }}>Corrigée</span>
+        ) : null
+        const editButton = canCorrect ? (
+            <button
+                type="button"
+                onClick={() => setVitrineToEdit(tx)}
+                className="btn-secondary"
+                disabled={isDeleting}
+                aria-label={`Modifier la vente ${shortId}`}
+                title="Modifier la vente"
+                style={{ width: '48px', height: '48px', minHeight: '48px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 0 }}
+            >
+                <Pencil size={18} aria-hidden="true" />
+            </button>
+        ) : null
 
         // Rendu Mobile
         const mobileView = (
@@ -1856,8 +1898,9 @@ export default function OrdersClient({
                             Ref: {shortId}
                         </span>
                         <span className="badge" style={{ background: 'var(--color-well)', color: 'var(--color-text)', display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                            <CreditCard size={11} aria-hidden="true" /> {tx.payment_method?.toUpperCase()}
+                            <CreditCard size={11} aria-hidden="true" /> {paymentLabel}
                         </span>
+                        {correctedBadge}
                     </div>
 
                     {tx.transaction_items && tx.transaction_items.length > 0 && (
@@ -1875,16 +1918,19 @@ export default function OrdersClient({
                             <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}><CalendarDays size={12} aria-hidden="true" /> {formattedDate}</div>
                             {tx.creator_profile && <div style={{ marginTop: '2px', display: 'flex', alignItems: 'center', gap: 4 }}><User size={12} aria-hidden="true" /> {tx.creator_profile.full_name} ({tx.creator_profile.role_slug})</div>}
                         </div>
-                        {(roleSlug === 'gerant' || roleSlug === 'super_admin') && (
-                            <button 
-                                onClick={() => setVitrineToDelete({ id: tx.id, amount: Number(tx.amount), clientName: tx.client_name })}
-                                className="btn-secondary" 
-                                disabled={isDeleting}
-                                style={{ color: 'var(--color-error)', minHeight: '32px', height: '32px', padding: '0 12px', fontSize: '0.75rem', border: '1px solid var(--color-badge-danger-bg)', background: 'var(--color-badge-danger-bg)' }}
-                            >
-                                Supprimer
-                            </button>
-                        )}
+                        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                            {editButton}
+                            {canDelete && (
+                                <button 
+                                    onClick={() => setVitrineToDelete({ id: tx.id, amount: Number(tx.amount), clientName: tx.client_name })}
+                                    className="btn-secondary" 
+                                    disabled={isDeleting}
+                                    style={{ color: 'var(--color-error)', minHeight: '32px', height: '32px', padding: '0 12px', fontSize: '0.75rem', border: '1px solid var(--color-badge-danger-bg)', background: 'var(--color-badge-danger-bg)' }}
+                                >
+                                    Supprimer
+                                </button>
+                            )}
+                        </div>
                     </div>
                 </div>
             </div>
@@ -1902,7 +1948,8 @@ export default function OrdersClient({
                 >
                     {/* Réf */}
                     <div style={{ flex: 1.5, fontWeight: 700, color: 'var(--color-muted)', fontSize: '0.85rem' }}>
-                        {shortId}
+                        <div>{shortId}</div>
+                        {correctedBadge}
                     </div>
 
                     {/* Client */}
@@ -1918,7 +1965,7 @@ export default function OrdersClient({
                     {/* Mode Paiement */}
                     <div style={{ flex: 1.5 }}>
                         <span className="badge" style={{ background: 'var(--color-well)', color: 'var(--color-text)', fontWeight: 700, display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                            <CreditCard size={11} aria-hidden="true" /> {tx.payment_method?.toUpperCase()}
+                            <CreditCard size={11} aria-hidden="true" /> {paymentLabel}
                         </span>
                     </div>
 
@@ -1942,19 +1989,20 @@ export default function OrdersClient({
                     </div>
 
                     {/* Actions */}
-                    <div style={{ width: '60px', display: 'flex', justifyContent: 'center' }}>
-                        {(roleSlug === 'gerant' || roleSlug === 'super_admin') ? (
-                            <button 
+                    <div style={{ width: '112px', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}>
+                        {editButton}
+                        {canDelete && (
+                            <button
                                 onClick={() => setVitrineToDelete({ id: tx.id, amount: Number(tx.amount), clientName: tx.client_name })}
-                                className="btn-secondary" 
+                                className="btn-secondary"
                                 disabled={isDeleting}
+                                aria-label={`Supprimer la vente ${shortId}`}
                                 style={{ color: 'var(--color-error)', minHeight: '36px', width: '36px', height: '36px', borderRadius: '50%', display: 'flex', alignItems: 'center', justifyContent: 'center', background: 'var(--color-badge-danger-bg)', border: 'none', padding: 0 }}
                             >
                                 <Trash2 size={16} />
                             </button>
-                        ) : (
-                            <span style={{ color: 'var(--color-muted)' }}>—</span>
                         )}
+                        {!canCorrect && !canDelete && <span style={{ color: 'var(--color-muted)' }}>—</span>}
                     </div>
                 </div>
             </div>
