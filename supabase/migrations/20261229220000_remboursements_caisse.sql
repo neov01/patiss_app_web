@@ -1,8 +1,8 @@
 -- ============================================================
--- Migration : 20261229210000_remboursements_caisse
+-- Migration : 20261229220000_remboursements_caisse
 -- Objectif  : Enregistrer les remboursements de caisse, reliés à leur vente,
 --             sans jamais dépasser le montant encaissé.
--- Retour arrière : supabase/rollbacks/20261229210000_remboursements_caisse.down.sql
+-- Retour arrière : supabase/rollbacks/20261229220000_remboursements_caisse.down.sql
 -- ============================================================
 
 -- 1. Autoriser le libellé REMBOURSEMENT en conservant les valeurs déjà en place :

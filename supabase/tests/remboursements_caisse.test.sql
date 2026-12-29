@@ -1,7 +1,7 @@
 -- supabase/tests/remboursements_caisse.test.sql
 -- BASE DE TEST UNIQUEMENT. Crée ses données puis annule tout.
 -- Prérequis : schéma réduit (tables transactions, transaction_items, customers,
--- orders, sales_sessions, profiles) et migration 20261229210000 appliquée.
+-- orders, sales_sessions, profiles) et migration 20261229220000 appliquée.
 -- Succès = le résultat final « TOUS LES TESTS OK ».
 BEGIN;
 

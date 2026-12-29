@@ -1,4 +1,4 @@
--- Migration inverse de 20261229210000_remboursements_caisse
+-- Migration inverse de 20261229220000_remboursements_caisse
 -- Avant d'exécuter : redéployer le code sans remboursement.
 -- S'arrête si des remboursements existent : ce sont des mouvements d'argent réels,
 -- à traiter à la main avant tout retour arrière.

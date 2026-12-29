@@ -21,7 +21,7 @@ Statut : validé par l'utilisateur. Migration testée sur la base de test, non a
 
 ## Base de données
 
-Migration `20261229210000_remboursements_caisse` :
+Migration `20261229220000_remboursements_caisse` :
 
 - `REMBOURSEMENT` ajouté à la contrainte en conservant les libellés déjà présents ;
 - `refund_of_transaction_id` et `refund_reason`, obligatoires pour un remboursement et interdits ailleurs ;
@@ -38,7 +38,7 @@ Migration `20261229210000_remboursements_caisse` :
 1. Migration, après accord explicite.
 2. Déploiement du code.
 
-Retour arrière : code d'abord, puis `supabase/rollbacks/20261229210000_remboursements_caisse.down.sql`, qui s'arrête si des remboursements existent.
+Retour arrière : code d'abord, puis `supabase/rollbacks/20261229220000_remboursements_caisse.down.sql`, qui s'arrête si des remboursements existent.
 
 ## Limites connues
 
