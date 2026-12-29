@@ -32,6 +32,8 @@ describe('rembourserTransaction', () => {
             p_amount: 4000,
             p_payment_method: 'Wave',
             p_reason: 'Produit abîmé',
+            // Session kiosque : auth.uid() est NULL en base, l'acteur vient du serveur.
+            p_actor_id: 'u',
         })
         expect(requireRoleContext).toHaveBeenCalledWith(['gerant', 'super_admin'])
     })

@@ -1,7 +1,7 @@
 -- supabase/tests/remboursements_caisse.test.sql
 -- BASE DE TEST UNIQUEMENT. Crée ses données puis annule tout.
 -- Prérequis : schéma réduit (tables transactions, transaction_items, customers,
--- orders, sales_sessions, profiles) et migration 20261229203033 appliquée.
+-- orders, sales_sessions, profiles) et migrations 20261229203033 et 20261229210000 appliquées.
 -- Succès = le résultat final « TOUS LES TESTS OK ».
 BEGIN;
 
@@ -102,7 +102,7 @@ BEGIN
   PERFORM pg_temp.refuse('PR001', 'gérant inactif', format('SELECT pg_temp.rembourser(%L, 1000)', v_vente));
   PERFORM pg_temp.agir_comme(v_etranger);
   PERFORM pg_temp.refuse('PR007', 'autre pâtisserie', format('SELECT pg_temp.rembourser(%L, 1000)', v_vente));
-  PERFORM pg_temp.verifier(NOT has_function_privilege('anon', 'public.rembourser_transaction_atomic(uuid,uuid,numeric,text,text)', 'EXECUTE'), 'anon sans droit');
+  PERFORM pg_temp.verifier(NOT has_function_privilege('anon', 'public.rembourser_transaction_atomic(uuid,uuid,numeric,text,text,uuid)', 'EXECUTE'), 'anon sans droit');
   PERFORM pg_temp.agir_comme(v_gerant);
 
   -- 2. Saisie invalide
@@ -184,7 +184,27 @@ BEGIN
   PERFORM pg_temp.refuse('23514', 'libellé inconnu', format(
     'INSERT INTO public.transactions (organization_id, amount, payment_method, label_type) VALUES (%L, 500, ''cash'', ''AUTRE'')', v_org));
 
-  -- 12. Caisse fermée
+  -- 12. Session kiosque : le serveur (service_role) transmet l'acteur, auth.uid() est NULL
+  PERFORM pg_temp.agir_comme(NULL);
+  EXECUTE 'SET LOCAL ROLE service_role';
+  v_r := public.rembourser_transaction_atomic(gen_random_uuid(), v_wave, 200, 'Wave', 'Kiosque', v_gerant);
+  PERFORM pg_temp.refuse('PR001', 'kiosque vendeur', format('SELECT public.rembourser_transaction_atomic(gen_random_uuid(), %L, 100, ''Wave'', ''Kiosque'', %L)', v_wave, v_vendeur));
+  PERFORM pg_temp.refuse('PR001', 'kiosque inactif', format('SELECT public.rembourser_transaction_atomic(gen_random_uuid(), %L, 100, ''Wave'', ''Kiosque'', %L)', v_wave, v_inactif));
+  PERFORM pg_temp.refuse('PR001', 'kiosque inconnu', format('SELECT public.rembourser_transaction_atomic(gen_random_uuid(), %L, 100, ''Wave'', ''Kiosque'', gen_random_uuid())', v_wave));
+  PERFORM pg_temp.refuse('PR001', 'kiosque sans acteur', format('SELECT public.rembourser_transaction_atomic(gen_random_uuid(), %L, 100, ''Wave'', ''Kiosque'')', v_wave));
+  PERFORM pg_temp.refuse('PR007', 'kiosque autre pâtisserie', format('SELECT public.rembourser_transaction_atomic(gen_random_uuid(), %L, 100, ''Wave'', ''Kiosque'', %L)', v_wave, v_etranger));
+  EXECUTE 'RESET ROLE';
+  PERFORM pg_temp.verifier((SELECT created_by = v_gerant AND amount = -200 FROM public.transactions WHERE id = v_r), 'kiosque : auteur enregistré');
+
+  -- Un utilisateur connecté ne peut pas agir au nom d'un autre
+  PERFORM pg_temp.agir_comme(v_vendeur);
+  EXECUTE 'SET LOCAL ROLE authenticated';
+  PERFORM pg_temp.refuse('PR001', 'usurpation', format('SELECT public.rembourser_transaction_atomic(gen_random_uuid(), %L, 100, ''Wave'', ''Kiosque'', %L)', v_wave, v_gerant));
+  EXECUTE 'RESET ROLE';
+  PERFORM pg_temp.agir_comme(v_gerant);
+  PERFORM public.rembourser_transaction_atomic(gen_random_uuid(), v_wave, 100, 'Wave', 'Son propre id', v_gerant);
+
+  -- 13. Caisse fermée
   UPDATE public.sales_sessions SET status = 'closed' WHERE organization_id = v_org AND status = 'open';
   PERFORM pg_temp.refuse('PR005', 'caisse fermée', format('SELECT pg_temp.rembourser(%L, 100, ''Wave'')', v_wave));
 END $$;
