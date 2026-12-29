@@ -9,15 +9,15 @@ import {
 } from 'lucide-react'
 import PastryMotifs from './PastryMotifs'
 import { createClient } from '@/lib/supabase/client'
-import { logoutKiosk } from '@/lib/actions/auth'
+import { logoutKiosk, openKioskForMyShop } from '@/lib/actions/auth'
 import { toast } from 'sonner'
-import type { Profile } from '@/types/supabase'
+import { canEditOwnRecord, type SidebarProfile } from '@/lib/domain/sidebar-profile'
 import EmployeeModal from '@/components/equipe/EmployeeModal'
 import type { EmployeeData } from '@/components/equipe/EmployeeCard'
 
 interface Props {
-    profile: Profile
-    adminProfile?: Profile | null
+    profile: SidebarProfile
+    adminProfileId?: string
     organization: { name: string; currency_symbol: string } | null
     isKiosk: boolean
     onNetworkStatus?: (status: 'online' | 'unstable' | 'offline') => void
@@ -40,7 +40,7 @@ const navItems = [
 
 const NETWORK_LABEL = { online: 'En ligne', unstable: 'Connexion instable', offline: 'Hors ligne' } as const
 
-export default function DashboardSidebar({ profile, adminProfile, organization, isKiosk, onNetworkStatus }: Props) {
+export default function DashboardSidebar({ profile, adminProfileId, organization, isKiosk, onNetworkStatus }: Props) {
     const pathname = usePathname()
     const router = useRouter()
     const { status: networkStatus } = useNetworkStatus()
@@ -61,6 +61,10 @@ export default function DashboardSidebar({ profile, adminProfile, organization, 
         try {
             // 1. Nettoyer les cookies de session kiosque (par précaution)
             await logoutKiosk()
+
+            // Autoriser cet appareil à afficher le kiosque, tant que la session gérant est active
+            const opened = await openKioskForMyShop()
+            if (opened.error) throw new Error(opened.error)
             
             // 2. Déconnecter la session Supabase admin/gérant
             const supabase = createClient()
@@ -169,7 +173,7 @@ export default function DashboardSidebar({ profile, adminProfile, organization, 
             </div>
 
             {/* Escape Hatch Banner if Impersonating */}
-            {adminProfile && adminProfile.id !== profile.id && (
+            {adminProfileId && adminProfileId !== profile.id && (
                 <div style={{
                     margin: '12px 0 0', padding: '12px', background: 'var(--sidebar-raised)',
                     border: '1px solid var(--sidebar-line)', borderRadius: 'var(--radius-lg)',
@@ -188,7 +192,8 @@ export default function DashboardSidebar({ profile, adminProfile, organization, 
                 <button
                     onClick={() => setIsProfileModalOpen(true)}
                     className="sidebar-profile"
-                    title="Modifier mon profil"
+                    disabled={!canEditOwnRecord(profile.role_slug)}
+                    title={canEditOwnRecord(profile.role_slug) ? 'Modifier mon profil' : undefined}
                 >
                     <div style={{ position: 'relative', flexShrink: 0 }}>
                         {profile.avatar_url ? (

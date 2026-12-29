@@ -9,10 +9,13 @@ import { getOpenSession } from '@/lib/actions/sessions'
 import SessionMaster from '@/components/layout/SessionMaster'
 import RealtimeSync from '@/components/shared/RealtimeSync'
 import { CurrencyProvider } from '@/providers/CurrencyProvider'
+import { toSidebarProfile, type SidebarProfileSource } from '@/lib/domain/sidebar-profile'
 import FloatingMascot from '@/components/dashboard/FloatingMascot'
 
 import NetworkStatusBar from '@/components/layout/NetworkWrapper'
 import OfflineProvider from '@/components/providers/OfflineProvider'
+
+const PROFILE_COLUMNS = 'id, organization_id, full_name, role_slug, avatar_url, theme_color, auto_lock_seconds, phone, hire_date, contract_type, base_salary, can_import_history, organizations(name, currency_symbol)'
 
 type OrganizationRelation = { name: string; currency_symbol: string } | { name: string; currency_symbol: string }[] | null
 
@@ -24,6 +27,8 @@ interface DashboardProfileContext {
     theme_color: string | null
     organizations: OrganizationRelation
 }
+
+type LayoutProfile = SidebarProfileSource & { organizations: OrganizationRelation }
 
 function getOrganization(organization: OrganizationRelation) {
     return Array.isArray(organization) ? organization[0] : organization
@@ -45,9 +50,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
     if (user) {
         const { data: profile } = await supabase
             .from('profiles')
-            .select('*, organizations(*)')
+            .select(PROFILE_COLUMNS)
             .eq('id', user.id)
-            .single()
+            .single<LayoutProfile>()
         adminProfile = profile
     }
 
@@ -63,9 +68,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
         )
         const { data: kioskProfile } = await supabaseAdmin
             .from('profiles')
-            .select('*, organizations(*)')
+            .select(PROFILE_COLUMNS)
             .eq('id', kioskUserId)
-            .single()
+            .single<LayoutProfile>()
         
         if (kioskProfile) {
             displayProfile = kioskProfile
@@ -116,9 +121,9 @@ export default async function DashboardLayout({ children }: { children: React.Re
                         </div>
                     )}
                     <DashboardSidebar
-                        profile={displayProfile}
-                        adminProfile={adminProfile}
-                        organization={organization ?? { name: '', currency_symbol: '' }}
+                        profile={toSidebarProfile(displayProfile)}
+                        adminProfileId={adminProfile?.id}
+                        organization={{ name: organization?.name ?? '', currency_symbol: currency }}
                         isKiosk={!!kioskUserId}
                     />
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column', minWidth: 0, height: '100dvh', overflow: 'hidden' }}>
