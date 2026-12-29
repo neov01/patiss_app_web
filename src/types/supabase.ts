@@ -1126,6 +1126,7 @@ export type Database = {
     Functions: {
       corriger_vente_rapide_atomic: {
         Args: {
+          p_actor_id?: string
           p_expected_corrected_at: string | null
           p_items: Json
           p_payment_details: Json

@@ -61,6 +61,8 @@ export async function corrigerVenteRapide(input: unknown): Promise<{ success: tr
       p_payment_method: parsed.data.paymentMethod,
       p_items: parsed.data.items,
       p_reason: parsed.data.reason,
+      // Session kiosque : la base ne voit aucun compte, l'employé vient du jeton vérifié.
+      p_actor_id: context.userId,
     })
 
     if (error) {

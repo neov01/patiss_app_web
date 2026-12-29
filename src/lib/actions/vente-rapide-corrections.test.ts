@@ -36,10 +36,10 @@ describe('corrigerVenteRapide', () => {
   beforeEach(() => {
     rpc.mockReset().mockResolvedValue({ data: TOKEN, error: null })
     requireOpenSalesSession.mockReset().mockResolvedValue('session-1')
-    requireRoleContext.mockReset().mockResolvedValue({ supabase: { rpc }, organizationId: 'org-1', role: 'vendeur' })
+    requireRoleContext.mockReset().mockResolvedValue({ supabase: { rpc }, userId: 'employe-1', organizationId: 'org-1', role: 'vendeur' })
   })
 
-  it('transmet la saisie, sans prix ni organisation, et garde le jeton intact', async () => {
+  it('transmet la saisie et l’employé vérifié par le serveur, sans prix ni organisation', async () => {
     expect(await corrigerVenteRapide(input())).toEqual({ success: true })
     expect(rpc).toHaveBeenCalledWith('corriger_vente_rapide_atomic', {
       p_transaction_id: SALE_ID,
@@ -48,6 +48,7 @@ describe('corrigerVenteRapide', () => {
       p_payment_method: 'Wave',
       p_items: [{ item_id: ITEM_ID, quantity: 1 }, { product_id: PRODUCT_ID, quantity: 2 }],
       p_reason: 'Payé par Wave',
+      p_actor_id: 'employe-1',
     })
     expect(requireRoleContext).toHaveBeenCalledWith(['vendeur', 'gerant', 'super_admin'])
   })

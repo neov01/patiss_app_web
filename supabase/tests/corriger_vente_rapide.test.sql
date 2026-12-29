@@ -177,9 +177,9 @@ BEGIN
   PERFORM pg_temp.agir_comme(v_etranger);
   PERFORM pg_temp.refuse('PC006', 'autre organisation', v_tx, '{"Wave": 12000}', v_tete);
   PERFORM pg_temp.verifier(NOT has_function_privilege('anon',
-    'public.corriger_vente_rapide_atomic(uuid,timestamptz,jsonb,text,jsonb,text)', 'EXECUTE'), 'anon ne peut pas exécuter');
+    'public.corriger_vente_rapide_atomic(uuid,timestamptz,jsonb,text,jsonb,text,uuid)', 'EXECUTE'), 'anon ne peut pas exécuter');
   PERFORM pg_temp.verifier(has_function_privilege('authenticated',
-    'public.corriger_vente_rapide_atomic(uuid,timestamptz,jsonb,text,jsonb,text)', 'EXECUTE'), 'authenticated peut exécuter');
+    'public.corriger_vente_rapide_atomic(uuid,timestamptz,jsonb,text,jsonb,text,uuid)', 'EXECUTE'), 'authenticated peut exécuter');
   PERFORM pg_temp.verifier(NOT has_function_privilege('authenticated', 'public.vente_rapide_snapshot(uuid)', 'EXECUTE'), 'fonction interne fermée');
   PERFORM pg_temp.verifier(NOT has_table_privilege('authenticated', 'public.vente_rapide_corrections', 'INSERT,UPDATE,DELETE'), 'historique non modifiable');
 
@@ -199,6 +199,31 @@ BEGIN
   SELECT count(*) INTO v_n FROM public.vente_rapide_corrections;
   EXECUTE 'RESET ROLE';
   PERFORM pg_temp.verifier(v_n = 0, 'autre organisation : historique invisible');
+
+  -- 11 bis. Session kiosque : pas de compte Supabase, l'acteur vient du serveur
+  SELECT jsonb_agg(jsonb_build_object('item_id', id, 'quantity', quantity)) INTO v_tete FROM public.transaction_items WHERE transaction_id = v_tx;
+  SELECT corrected_at INTO v_jeton FROM public.transactions WHERE id = v_tx;
+  FOREACH v_t IN ARRAY ARRAY[v_patissier, v_inactif, gen_random_uuid()] LOOP
+    PERFORM pg_temp.agir_comme(NULL);
+    v_state := 'aucune erreur';
+    BEGIN
+      PERFORM public.corriger_vente_rapide_atomic(v_tx, v_jeton, '{"Wave": 14000}', 'Wave', v_tete, 'Essai kiosque', v_t);
+    EXCEPTION WHEN OTHERS THEN v_state := SQLSTATE; END;
+    PERFORM pg_temp.verifier(v_state = 'PC008', 'kiosque non autorisé : ' || v_state);
+  END LOOP;
+  PERFORM pg_temp.agir_comme(v_vendeur);
+  v_state := 'aucune erreur';
+  BEGIN
+    PERFORM public.corriger_vente_rapide_atomic(v_tx, v_jeton, '{"Wave": 14000}', 'Wave', v_tete, 'Usurpation', v_gerant);
+  EXCEPTION WHEN OTHERS THEN v_state := SQLSTATE; END;
+  PERFORM pg_temp.verifier(v_state = 'PC008', 'usurpation refusée : ' || v_state);
+  PERFORM pg_temp.agir_comme(NULL);
+  EXECUTE 'SET LOCAL ROLE service_role';
+  PERFORM public.corriger_vente_rapide_atomic(v_tx, v_jeton, '{"Wave": 14000}', 'Wave', v_tete, 'Essai kiosque', v_vendeur);
+  EXECUTE 'RESET ROLE';
+  PERFORM pg_temp.verifier((SELECT payment_method = 'wave' AND amount = 14000 FROM public.transactions WHERE id = v_tx), 'kiosque : vente corrigée');
+  PERFORM pg_temp.verifier((SELECT count(*) = 1 FROM public.vente_rapide_corrections WHERE reason = 'Essai kiosque' AND corrected_by = v_vendeur AND corrected_by_name = 'Vendeur Test'), 'kiosque : auteur enregistré');
+  v_tete := jsonb_build_array(jsonb_build_object('product_id', v_b, 'quantity', 1));
 
   -- 12. Session fermée
   UPDATE public.sales_sessions SET status = 'closed', closed_at = now() WHERE id = v_session;
