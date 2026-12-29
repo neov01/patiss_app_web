@@ -1,21 +1,15 @@
--- ============================================================
--- Migration : 20261229210000_remboursements_kiosque
--- Objectif  : Autoriser le remboursement par un gérant en session kiosque,
---             pour qui auth.uid() est NULL. Même convention que
---             corriger_vente_rapide_atomic et soft_delete_order_atomic.
--- Seule la vérification de l'acteur change par rapport à la version précédente.
--- Retour arrière : supabase/rollbacks/20261229210000_remboursements_kiosque.down.sql
--- ============================================================
+-- Migration inverse de 20261229204927_remboursements_kiosque
+-- Avant d'exécuter : redéployer le code qui n'envoie pas p_actor_id.
+-- À exécuter avant le retour arrière de 20261229203033_remboursements_caisse.
 
-DROP FUNCTION public.rembourser_transaction_atomic(UUID, UUID, NUMERIC, TEXT, TEXT);
+DROP FUNCTION public.rembourser_transaction_atomic(UUID, UUID, NUMERIC, TEXT, TEXT, UUID);
 
 CREATE FUNCTION public.rembourser_transaction_atomic(
   p_refund_id       UUID,
   p_transaction_id  UUID,
   p_amount          NUMERIC,
   p_payment_method  TEXT,
-  p_reason          TEXT,
-  p_actor_id        UUID DEFAULT NULL
+  p_reason          TEXT
 )
 RETURNS UUID
 LANGUAGE plpgsql
@@ -24,7 +18,7 @@ SET search_path = public
 AS $$
 DECLARE
   c_methods CONSTANT TEXT[] := ARRAY['Espèces', 'Orange Money', 'Wave', 'MTN MOMO', 'Moov Money'];
-  v_actor_id  UUID := COALESCE(auth.uid(), p_actor_id);
+  v_actor_id  UUID := auth.uid();
   v_org_id    UUID;
   v_role      TEXT;
   v_order_id  UUID;
@@ -35,12 +29,6 @@ DECLARE
   v_refunded  NUMERIC;
   v_points    INTEGER;
 BEGIN
-  -- Un gérant en session kiosque n'a pas de compte Supabase actif : le serveur
-  -- (service_role) transmet son profil après vérification du jeton signé.
-  IF auth.uid() IS NOT NULL AND p_actor_id IS NOT NULL AND p_actor_id <> auth.uid() THEN
-    RAISE EXCEPTION 'Seul un gérant peut rembourser une vente.' USING ERRCODE = 'PR001';
-  END IF;
-
   SELECT organization_id, role_slug INTO v_org_id, v_role
   FROM public.profiles
   WHERE id = v_actor_id AND is_active = true;
@@ -144,5 +132,5 @@ BEGIN
 END;
 $$;
 
-REVOKE EXECUTE ON FUNCTION public.rembourser_transaction_atomic(UUID, UUID, NUMERIC, TEXT, TEXT, UUID) FROM PUBLIC, anon;
-GRANT EXECUTE ON FUNCTION public.rembourser_transaction_atomic(UUID, UUID, NUMERIC, TEXT, TEXT, UUID) TO authenticated, service_role;
+REVOKE EXECUTE ON FUNCTION public.rembourser_transaction_atomic(UUID, UUID, NUMERIC, TEXT, TEXT) FROM PUBLIC, anon;
+GRANT EXECUTE ON FUNCTION public.rembourser_transaction_atomic(UUID, UUID, NUMERIC, TEXT, TEXT) TO authenticated;
