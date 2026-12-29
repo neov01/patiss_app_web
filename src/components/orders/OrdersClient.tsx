@@ -616,6 +616,8 @@ export default function OrdersClient({
                             `Recherche universelle : ${searchActiveOrders.length} active${searchActiveOrders.length > 1 ? 's' : ''}, ${searchPastOrders.length} passée${searchPastOrders.length > 1 ? 's' : ''}`
                         ) : activeTab === 'todo' ? (
                             `${filteredTodo.length} commande${filteredTodo.length > 1 ? 's' : ''} à traiter`
+                        ) : activeTab === 'vitrine' ? (
+                            `${vitrineCount} vente${vitrineCount > 1 ? 's' : ''} rapide${vitrineCount > 1 ? 's' : ''}`
                         ) : (
                             `${historyCount} commande${historyCount > 1 ? 's' : ''} dans l'historique`
                         )}
