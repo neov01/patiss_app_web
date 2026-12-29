@@ -65,6 +65,7 @@ type GroupedTransaction = {
     id: string
     client_name: string | null
     is_order: boolean
+    is_refund?: boolean
     order_number: string | null
     has_crm: boolean
     nb_items: number
@@ -242,14 +243,34 @@ export default async function CaissePage() {
     const caDuJour = transactions.reduce((acc, t) => acc + Number(t.amount), 0)
     // Compter uniquement les SOLDE (pas les ACOMPTE) pour éviter de compter 2x la même commande
     const commandesEncaissees = transactions.filter(t => t.order_id !== null && t.label_type === 'SOLDE').length
-    const ventesVitrine = transactions.filter(t => t.order_id === null).length
+    const ventesVitrine = transactions.filter(t => t.order_id === null && t.label_type === 'VENTE_DIRECTE').length
 
     // Regroupement des transactions du jour par commande
     const groupedTransactions: GroupedTransaction[] = []
     const orderGroups = new Map<string, GroupedTransaction>()
 
     for (const t of transactions) {
-        if (t.order_id) {
+        if (t.label_type === 'REMBOURSEMENT') {
+            // Ligne à part, même pour une commande : l'argent sort de la caisse.
+            groupedTransactions.push({
+                id: t.id,
+                client_name: t.client_name,
+                is_order: !!t.order_id,
+                is_refund: true,
+                order_number: getOrderNumber(t.orders),
+                has_crm: !!t.customer_id,
+                nb_items: 0,
+                items_summary: 'Remboursement',
+                created_at: t.created_at,
+                payments: [{
+                    id: t.id,
+                    amount: Number(t.amount),
+                    payment_method: t.payment_method,
+                    created_at: t.created_at,
+                    label_type: t.label_type
+                }]
+            })
+        } else if (t.order_id) {
             if (!orderGroups.has(t.order_id)) {
                 // C'est le mouvement le plus récent pour cette commande aujourd'hui
                 const order = Array.isArray(t.orders) ? t.orders[0] : t.orders

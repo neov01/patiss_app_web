@@ -28,6 +28,8 @@ export type CaisseMetrics = {
   totalAcomptes: number
   totalSoldes: number
   totalVentesDirectes: number
+  /** Montant positif, déjà déduit de totalRevenue et de paymentBreakdown. */
+  totalRemboursements: number
   totalPending: number
   totalOrders: number
   completedOrders: number
@@ -44,6 +46,7 @@ export function calculateCaisseMetrics(
   let totalAcomptes = 0
   let totalSoldes = 0
   let totalVentesDirectes = 0
+  let totalRemboursements = 0
   let totalPending = 0
 
   for (const tx of transactions) {
@@ -52,11 +55,13 @@ export function calculateCaisseMetrics(
     if (tx.label_type === 'ACOMPTE') totalAcomptes += amount
     else if (tx.label_type === 'SOLDE') totalSoldes += amount
     else if (tx.label_type === 'VENTE_DIRECTE') totalVentesDirectes += amount
+    else if (tx.label_type === 'REMBOURSEMENT') totalRemboursements -= amount
 
     const details = normalizePaymentDetails(tx.payment_details)
-    const detailTotal = Object.values(details).reduce((sum, value) => sum + value, 0)
+    // Un remboursement a une ventilation négative : elle fait foi comme les autres.
+    const hasDetails = Object.values(details).some(value => value !== 0)
 
-    if (detailTotal > 0) {
+    if (hasDetails) {
       mergePaymentBreakdown(paymentBreakdown, details)
     } else {
       paymentBreakdown[normalizePaymentMethod(tx.payment_method)] += amount
@@ -88,6 +93,7 @@ export function calculateCaisseMetrics(
     totalAcomptes,
     totalSoldes,
     totalVentesDirectes,
+    totalRemboursements,
     totalPending,
     totalOrders,
     completedOrders,

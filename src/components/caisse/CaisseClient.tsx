@@ -43,6 +43,7 @@ import {
     ShoppingCart,
     History,
     ShieldCheck,
+    RotateCcw,
 } from 'lucide-react'
 import { createClient } from '@/lib/supabase/client'
 import CatalogueModal from './CatalogueModal'
@@ -55,6 +56,7 @@ import { useOffline } from '@/components/providers/OfflineProvider'
 import { getCachedReadyOrders, getCachedProducts } from '@/lib/offline/db'
 import { CRMSelector } from './CRMSelector'
 import SessionsHistoryClient from './SessionsHistoryClient'
+import RefundModal from './RefundModal'
 
 type CaisseProps = {
     organizationId: string
@@ -105,6 +107,7 @@ export default function CaisseClient({
 }: CaisseProps) {
     // ÉTAT LOCAL
     const { isConsultationMode } = useSession()
+    const router = useRouter()
     const [caisseTab, setCaisseTab] = useState<'vente' | 'historique'>('vente')
     const [panier, setPanier] = useState<PanierLine[]>([])
     const [activeOrder, setActiveOrder] = useState<any | null>(null)
@@ -117,6 +120,7 @@ export default function CaisseClient({
     const [montantRemisStr, setMontantRemisStr] = useState('')
     
     const [modalCatalogueOpen, setModalCatalogueOpen] = useState(false)
+    const [refundOpen, setRefundOpen] = useState(false)
     // Vendeur : la vitrine est le geste le plus fréquent → mode par défaut,
     // sauf si une commande est à encaisser (lien « Encaisser » ou commandes prêtes).
     const initialSearchParams = useSearchParams()
@@ -471,6 +475,7 @@ export default function CaisseClient({
     }
 
     const showTabs = roleSlug === 'gerant' || roleSlug === 'super_admin'
+    const canRefund = showTabs && !!activeSession && !isConsultationMode
 
     return (
         <div className="caisse-layout-container" style={{ display: 'flex', height: '100%', minHeight: 0, background: 'var(--color-caisse-bg)', borderRadius: '24px', overflow: 'hidden' }}>
@@ -807,9 +812,34 @@ export default function CaisseClient({
                 </>}
 
                 {/* 5. HISTORIQUE */}
-                <h2 style={{ fontSize: '1.1rem', fontWeight: 700, marginBottom: '16px', display: 'flex', alignItems: 'center', gap: '8px' }}>
-                    <Clock size={18} color="var(--color-primary)" /> Historique récent
-                </h2>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '16px' }}>
+                    <h2 style={{ fontSize: '1.1rem', fontWeight: 700, margin: 0, display: 'flex', alignItems: 'center', gap: '8px' }}>
+                        <Clock size={18} color="var(--color-primary)" /> Historique récent
+                    </h2>
+                    {canRefund && (
+                        <button
+                            type="button"
+                            className="btn-secondary"
+                            onClick={() => setRefundOpen(true)}
+                            disabled={isOffline}
+                            title={isOffline ? 'Connexion requise pour rembourser' : undefined}
+                            style={{ minHeight: '48px', opacity: isOffline ? 0.5 : 1 }}
+                        >
+                            <RotateCcw size={16} /> Rembourser
+                        </button>
+                    )}
+                </div>
+                {refundOpen && (
+                    <RefundModal
+                        currency={currency}
+                        onClose={() => setRefundOpen(false)}
+                        onSuccess={() => {
+                            setRefundOpen(false)
+                            toast.success('Remboursement enregistré')
+                            router.refresh()
+                        }}
+                    />
+                )}
                 <div style={{ background: 'white', borderRadius: '16px', border: '1px solid var(--color-caisse-border)', overflow: 'hidden' }}>
                     {initialHistory.length === 0 ? (
                         <div className="caisse-empty is-bare">
@@ -926,7 +956,12 @@ export default function CaisseClient({
                                                             Acompte
                                                         </span>
                                                     )}
-                                                    {(p && p.label_type === 'SOLDE' || t.client_name === 'Client Vitrine' || t.client_name === 'Vente vitrine') && (
+                                                    {t.is_refund && (
+                                                        <span style={{ background: 'rgba(217,79,56,0.08)', color: 'var(--color-error)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.65rem', fontWeight: 700 }}>
+                                                            Remboursement
+                                                        </span>
+                                                    )}
+                                                    {!t.is_refund && (p && p.label_type === 'SOLDE' || t.client_name === 'Client Vitrine' || t.client_name === 'Vente vitrine') && (
                                                         <span style={{ background: 'var(--color-badge-success-bg)', color: 'var(--color-badge-success-accent)', padding: '2px 6px', borderRadius: '4px', fontSize: '0.65rem', fontWeight: 700 }}>
                                                             Solde
                                                         </span>
@@ -948,7 +983,7 @@ export default function CaisseClient({
                                                 </div>
                                             </div>
                                         </div>
-                                        <div style={{ fontWeight: 700, color: (p && p.label_type === 'SOLDE') ? 'var(--color-badge-success-text)' : 'var(--color-text)' }}>
+                                        <div style={{ fontWeight: 700, color: t.is_refund ? 'var(--color-error)' : (p && p.label_type === 'SOLDE') ? 'var(--color-badge-success-text)' : 'var(--color-text)' }}>
                                             {Number(p ? p.amount : 0).toLocaleString('fr-FR')} {currency}
                                         </div>
                                     </div>

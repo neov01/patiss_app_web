@@ -108,6 +108,9 @@ export function DailyReportEmail({ data: d }: { data: DailyReportData }) {
           { label: 'Ventes directes', value: formatMoney(d.breakdown.ventesDirectes, c) },
           { label: 'Acomptes sur commandes', value: formatMoney(d.breakdown.acomptes, c) },
           { label: 'Soldes de commandes', value: formatMoney(d.breakdown.soldes, c) },
+          ...(d.breakdown.remboursements > 0
+            ? [{ label: 'Remboursements (déduits du total)', value: formatMoney(-d.breakdown.remboursements, c) }]
+            : []),
           { label: <>Caisse ouverte par <Strong>{d.caisse.openerName}</Strong> ({d.caisse.openerRole})</>, value: formatTime(d.caisse.openedAt) },
           { label: <>Caisse fermée par <Strong>{d.caisse.closerName}</Strong> ({d.caisse.closerRole})</>, value: formatTime(d.caisse.closedAt) },
           {

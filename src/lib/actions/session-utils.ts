@@ -113,6 +113,7 @@ export async function closeSingleSession(
         totalAcomptes,
         totalSoldes,
         totalVentesDirectes,
+        totalRemboursements,
         totalPending,
         totalOrders,
         completedOrders,
@@ -167,7 +168,7 @@ export async function closeSingleSession(
             metrics_snapshot: {
                 totalRevenue, totalCash, totalMobileMoney,
                 totalEspeces, totalOrangeMoney, totalWave, totalMtnMomo, totalMoovMoney,
-                totalAcomptes, totalSoldes, totalVentesDirectes,
+                totalAcomptes, totalSoldes, totalVentesDirectes, totalRemboursements,
                 totalPending, totalOrders, completedOrders, alertItems,
                 expenses: expensesSummary,
                 generatedAt: new Date().toISOString()

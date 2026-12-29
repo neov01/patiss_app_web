@@ -10,7 +10,7 @@ describe('payment domain helpers', () => {
   it('normalizes simple and legacy payment details', () => {
     expect(normalizePaymentDetails({ especes: 1000, mobile_money: 2500 })).toMatchObject({
       'Espèces': 1000,
-      'Orange Money': 2500,
+      'MTN MOMO': 2500,
     })
   })
 

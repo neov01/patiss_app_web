@@ -200,6 +200,7 @@ export async function loadDailyReportData(admin: SupabaseClient, ctx: DailyRepor
       ventesDirectes: ctx.metrics.totalVentesDirectes,
       acomptes: ctx.metrics.totalAcomptes,
       soldes: ctx.metrics.totalSoldes,
+      remboursements: ctx.metrics.totalRemboursements,
     },
     caisse: { ...people, openedAt: ctx.openedAt, closedAt: nowIso },
     team: team ?? [],
