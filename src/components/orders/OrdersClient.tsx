@@ -621,7 +621,7 @@ export default function OrdersClient({
                         )}
                     </p>
                 </div>
-                <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+                <div className="orders-actions">
                     <SessionPill />
                     {(roleSlug === 'gerant' || roleSlug === 'super_admin' || canImportHistory) && (
                         <button 
@@ -632,8 +632,7 @@ export default function OrdersClient({
                                 }
                                 setShowImportModal(true)
                             }} 
-                            className="btn-secondary" 
-                            style={{ display: 'flex', alignItems: 'center', gap: '6px', minHeight: '40px', fontSize: '0.85rem', padding: '0 16px' }}
+                            className="btn-secondary orders-action"
                         >
                             <Upload size={16} aria-hidden="true" /> Saisie Historique
                         </button>
@@ -646,8 +645,7 @@ export default function OrdersClient({
                             }
                             setShowModal(true)
                         }} 
-                        className="btn-primary" 
-                        style={{ minHeight: '40px', padding: '0 20px', fontSize: '0.85rem' }}
+                        className="btn-primary orders-action"
                     >
                         <Plus size={16} /> Nouvelle commande
                     </button>
@@ -702,7 +700,7 @@ export default function OrdersClient({
                                 Aucun résultat actif pour &ldquo;{search}&rdquo;
                             </div>
                         ) : (
-                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
+                            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' }}>
                                 {searchActiveOrders.map(order => renderActiveCard(order))}
                             </div>
                         )}
@@ -734,22 +732,18 @@ export default function OrdersClient({
                 /* --- MODE ONGLETS STANDARD --- */
                 <>
                     {/* Switcher d'onglets Workbench */}
-                    <div style={{ display: 'flex', borderBottom: '2px solid var(--color-border)', gap: '16px' }}>
+                    <div className="orders-tabs">
                         <button
                             onClick={() => setActiveTab('todo')}
+                            className="orders-tab"
                             style={{
-                                padding: '12px 16px',
-                                fontSize: '1rem',
                                 fontWeight: 700,
                                 border: 'none',
                                 background: 'transparent',
                                 borderBottom: activeTab === 'todo' ? '3px solid var(--color-primary)' : '3px solid transparent',
                                 color: activeTab === 'todo' ? 'var(--color-primary)' : 'var(--color-muted)',
                                 cursor: 'pointer',
-                                transition: 'all 0.2s',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px'
+                                transition: 'all 0.2s'
                             }}
                         >
                             <ListTodo size={18} aria-hidden="true" /> À traiter
@@ -759,19 +753,15 @@ export default function OrdersClient({
                         </button>
                         <button
                             onClick={() => setActiveTab('history')}
+                            className="orders-tab"
                             style={{
-                                padding: '12px 16px',
-                                fontSize: '1rem',
                                 fontWeight: 700,
                                 border: 'none',
                                 background: 'transparent',
                                 borderBottom: activeTab === 'history' ? '3px solid var(--color-secondary)' : '3px solid transparent',
                                 color: activeTab === 'history' ? 'var(--color-secondary)' : 'var(--color-muted)',
                                 cursor: 'pointer',
-                                transition: 'all 0.2s',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px'
+                                transition: 'all 0.2s'
                             }}
                         >
                             <History size={18} aria-hidden="true" /> Historique
@@ -781,19 +771,15 @@ export default function OrdersClient({
                         </button>
                         <button
                             onClick={() => setActiveTab('vitrine')}
+                            className="orders-tab"
                             style={{
-                                padding: '12px 16px',
-                                fontSize: '1rem',
                                 fontWeight: 700,
                                 border: 'none',
                                 background: 'transparent',
                                 borderBottom: activeTab === 'vitrine' ? '3px solid var(--color-primary)' : '3px solid transparent',
                                 color: activeTab === 'vitrine' ? 'var(--color-primary)' : 'var(--color-muted)',
                                 cursor: 'pointer',
-                                transition: 'all 0.2s',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px'
+                                transition: 'all 0.2s'
                             }}
                         >
                             <Zap size={18} aria-hidden="true" /> Ventes Rapides
@@ -804,8 +790,8 @@ export default function OrdersClient({
                         {(roleSlug === 'vendeur' || roleSlug === 'gerant' || roleSlug === 'super_admin') && (
                             <button
                                 onClick={() => router.push('/commandes/audit')}
+                                className="orders-tabs-audit"
                                 style={{
-                                    marginLeft: 'auto', display: 'flex', alignItems: 'center', gap: '6px',
                                     padding: '8px 14px', minHeight: '44px', borderRadius: '999px', border: '1.5px solid var(--color-border)',
                                     background: '#fff', color: 'var(--color-muted)', fontWeight: 700, fontSize: '0.8rem', cursor: 'pointer'
                                 }}
@@ -821,7 +807,7 @@ export default function OrdersClient({
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
                             {/* Filtres « À traiter » : paiement (choix unique) + raccourcis cumulables */}
                             <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
-                                <div role="radiogroup" aria-label="Filtrer par paiement" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', padding: '4px', borderRadius: '99px', background: 'var(--color-surface-variant)' }}>
+                                <div role="radiogroup" aria-label="Filtrer par paiement" style={{ display: 'flex', gap: '4px', flexWrap: 'wrap', padding: '4px', borderRadius: '24px', background: 'var(--color-surface-variant)' }}>
                                     {PAYMENT_FILTERS.map(f => {
                                         const active = paymentFilter === f.id
                                         const danger = f.id === 'unpaid'
@@ -888,7 +874,7 @@ export default function OrdersClient({
                                     )}
                                 </div>
                             ) : (
-                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))', gap: '16px' }}>
+                                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(min(320px, 100%), 1fr))', gap: '16px' }}>
                                     {filteredTodo.map(order => renderActiveCard(order))}
                                 </div>
                             )}
@@ -901,7 +887,7 @@ export default function OrdersClient({
                             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', background: 'var(--color-well)', padding: '12px 16px', borderRadius: '16px', border: '1.5px solid var(--color-border)' }}>
                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                                     {/* Raccourcis de période rapides */}
-                                    <div style={{ display: 'flex', gap: '4px', background: 'white', padding: '4px', borderRadius: '99px', border: '1.5px solid var(--color-border)' }}>
+                                    <div className="orders-segments">
                                         {[
                                             { id: 'today', label: 'Aujourd\'hui' },
                                             { id: 'week', label: 'Semaine' },
@@ -936,7 +922,7 @@ export default function OrdersClient({
                                     </div>
 
                                     {/* Statut rapide */}
-                                    <div style={{ display: 'flex', gap: '4px', background: 'white', padding: '4px', borderRadius: '99px', border: '1.5px solid var(--color-border)' }}>
+                                    <div className="orders-segments">
                                         {[
                                             { id: 'all', label: 'Tous statuts' },
                                             { id: 'delivered', label: 'Livré / Retiré' },
@@ -1022,7 +1008,7 @@ export default function OrdersClient({
                             <div style={{ display: 'flex', gap: '12px', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', background: 'var(--color-well)', padding: '12px 16px', borderRadius: '16px', border: '1.5px solid var(--color-border)' }}>
                                 <div style={{ display: 'flex', gap: '8px', flexWrap: 'wrap', alignItems: 'center' }}>
                                     {/* Raccourcis de période rapides */}
-                                    <div style={{ display: 'flex', gap: '4px', background: 'white', padding: '4px', borderRadius: '99px', border: '1.5px solid var(--color-border)' }}>
+                                    <div className="orders-segments">
                                         {[
                                             { id: 'today', label: 'Aujourd\'hui' },
                                             { id: 'week', label: 'Semaine' },
@@ -1610,7 +1596,7 @@ export default function OrdersClient({
                 </div>
 
                 {/* Montant et Actions principales */}
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', borderTop: '1px solid var(--color-border)', paddingTop: '12px', marginTop: '4px' }}>
+                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-end', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid var(--color-border)', paddingTop: '12px', marginTop: '4px' }}>
                     <div>
                         <div className="money" style={{ fontSize: '1.3rem' }}>
                             {Number(order.total_amount).toLocaleString('fr-FR')}<span className="money-cur">{currency}</span>
@@ -1621,7 +1607,7 @@ export default function OrdersClient({
                             </div>
                         )}
                     </div>
-                    <div style={{ display: 'flex', gap: '6px' }}>
+                    <div style={{ display: 'flex', gap: '6px', marginLeft: 'auto' }}>
                         {['ready', 'awaiting_pickup'].includes(order.status) ? (
                             <button 
                                 onClick={(e) => {
@@ -1667,7 +1653,7 @@ export default function OrdersClient({
     function renderHistoryHeader() {
         return (
             <div className="hidden md:flex" style={{
-                display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '12px 20px',
+                flexDirection: 'row', alignItems: 'center', padding: '12px 20px',
                 background: 'var(--color-well)', borderRadius: '12px', border: '1.5px solid var(--color-border)',
                 fontWeight: 700, fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '4px'
             }}>
@@ -1829,7 +1815,7 @@ export default function OrdersClient({
     function renderVitrineHeader() {
         return (
             <div className="hidden md:flex" style={{
-                display: 'flex', flexDirection: 'row', alignItems: 'center', padding: '12px 20px',
+                flexDirection: 'row', alignItems: 'center', padding: '12px 20px',
                 background: 'var(--color-well)', borderRadius: '12px', border: '1.5px solid var(--color-border)',
                 fontWeight: 700, fontSize: '0.8rem', color: 'var(--color-muted)', marginBottom: '4px'
             }}>
