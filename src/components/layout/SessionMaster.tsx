@@ -315,10 +315,22 @@ export default function SessionMaster({
                                         <dt>Ventes de la journée</dt>
                                         <dd>{fmt(dayPreview.totalRevenue)} <small>{currency}</small></dd>
                                     </div>
-                                    <div className="closing-recap-row is-key">
+                                    <div className={dayPreview.cashOutflows > 0 ? 'closing-recap-row' : 'closing-recap-row is-key'}>
                                         <dt>Espèces encaissées</dt>
                                         <dd>{fmt(dayPreview.totalCash)} <small>{currency}</small></dd>
                                     </div>
+                                    {dayPreview.cashOutflows > 0 && (
+                                        <>
+                                            <div className="closing-recap-row">
+                                                <dt>Sorties de caisse</dt>
+                                                <dd>−{fmt(dayPreview.cashOutflows)} <small>{currency}</small></dd>
+                                            </div>
+                                            <div className="closing-recap-row is-key">
+                                                <dt>Espèces attendues dans le tiroir</dt>
+                                                <dd>{fmt(dayPreview.expectedCash)} <small>{currency}</small></dd>
+                                            </div>
+                                        </>
+                                    )}
                                     <div className="closing-recap-row">
                                         <dt>Mobile money</dt>
                                         <dd>{fmt(dayPreview.totalMobileMoney)} <small>{currency}</small></dd>
@@ -330,7 +342,8 @@ export default function SessionMaster({
                                         </div>
                                     )}
                                     <p className="closing-recap-hint">
-                                        Comptez les espèces avant de clôturer : elles doivent correspondre à la ligne en gras, fond de caisse exclu.
+                                        Comptez les espèces avant de clôturer{bilanPreview && bilanPreview.recharge > 0 ? ' et avant de prendre la recharge du bilan' : ''} : elles doivent correspondre à la ligne en gras, fond de caisse exclu.
+                                        {dayPreview.expectedCash < 0 && ' Un montant négatif signifie que les sorties ont aussi utilisé des espèces des jours précédents.'}
                                     </p>
                                 </dl>
                             )}

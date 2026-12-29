@@ -266,7 +266,7 @@ export default function TopUpModal({
             <HelpCircle className="w-4 h-4 shrink-0 text-[color:var(--color-primary)] mt-0.5" />
             <span>
               {isCaisseSource
-                ? 'Une sortie de caisse officielle ("SORTIE_CAISSE") sera débitée du tiroir des ventes du jour pour que le comptage physique du soir soit exact au centime près.'
+                ? 'Une sortie de caisse sera déduite des espèces du tiroir, sans toucher aux ventes du jour, pour que le comptage physique du soir soit exact au centime près.'
                 : 'Cet apport de trésorerie augmentera le budget alloué à la petite caisse sans impacter le tiroir-caisse des ventes.'}
             </span>
           </div>

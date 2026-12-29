@@ -204,6 +204,7 @@ export interface BudgetTopUp {
   cycle_id: string
   sales_session_id: string | null
   transaction_id: string | null
+  cash_outflow_id: string | null
   amount: number
   reason: string
   source: 'caisse_du_jour' | 'apport_externe_gerant' | 'autre'
