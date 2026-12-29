@@ -207,10 +207,15 @@ export default function OrdersClient({
     const [vitrinePage, setVitrinePage] = useState(1)
 
     useEffect(() => {
+        // Onglet ouvert : la liste reçue du serveur ignore les filtres. L'effet de
+        // chargement ci-dessous relit alors les ventes avec les filtres actifs.
+        if (activeTab === 'vitrine') return
         setVitrineSales(initialVitrineSales)
         setVitrineCount(initialVitrineCount)
         setVitrineHasMore(initialVitrineHasMore)
         setVitrinePage(1)
+        // activeTab est lu, pas suivi : changer d'onglet ne doit pas vider les filtres.
+        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [initialVitrineSales, initialVitrineCount, initialVitrineHasMore])
 
     const [selectedOrder, setSelectedOrder] = useState<OrderWithItems | null>(null)
@@ -386,7 +391,7 @@ export default function OrdersClient({
         if (activeTab === 'vitrine') {
             loadVitrineSales(1, true)
         }
-    }, [activeTab, histPeriod, histStartDate, histEndDate, histPaymentMethod, histAmount, search])
+    }, [activeTab, histPeriod, histStartDate, histEndDate, histPaymentMethod, histAmount, search, initialVitrineSales])
 
     // --- Filtrage Local "À traiter" ---
     // 1) Raccourcis cumulables (ET) + recherche, 2) puis une seule famille de paiement.
@@ -1460,8 +1465,6 @@ export default function OrdersClient({
                     onClose={() => setVitrineToEdit(null)}
                     onSaved={() => {
                         setVitrineToEdit(null)
-                        // Recharge avec les filtres actifs ; la revalidation serveur
-                        // seule rétablirait la liste non filtrée.
                         loadVitrineSales(1, true)
                     }}
                 />

@@ -1,6 +1,7 @@
 'use client'
 
 import { useState, type CSSProperties } from 'react'
+import { createPortal } from 'react-dom'
 import { ArrowRight, Loader2, Minus, Plus, Trash2, X } from 'lucide-react'
 import { toast } from 'sonner'
 import { corrigerVenteRapide } from '@/lib/actions/vente-rapide-corrections'
@@ -142,7 +143,8 @@ export default function EditVitrineSaleModal({ sale, products, currency, onClose
     }
   }
 
-  return (
+  // Portail : dans la page, la barre mobile passerait par-dessus les boutons.
+  return createPortal(
     <div style={{ position: 'fixed', inset: 0, zIndex: 100, display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16 }}>
       <div style={{ position: 'absolute', inset: 0, background: 'rgba(45,27,14,0.6)' }} onClick={saving ? undefined : onClose} />
       <div
@@ -253,6 +255,7 @@ export default function EditVitrineSaleModal({ sale, products, currency, onClose
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   )
 }
