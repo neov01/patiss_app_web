@@ -194,6 +194,7 @@ type RefundRpcClient = {
             p_amount: number
             p_payment_method: string
             p_reason: string
+            p_actor_id: string
         }
     ): Promise<{ data: string | null; error: { code?: string; message?: string } | null }>
 }
@@ -218,6 +219,8 @@ export async function rembourserTransaction(payload: z.input<typeof RefundSchema
             p_amount: amount,
             p_payment_method: paymentMethod,
             p_reason: reason,
+            // Session kiosque : auth.uid() est NULL en base, l'acteur vient du serveur.
+            p_actor_id: context.userId,
         })
 
         if (error) {
