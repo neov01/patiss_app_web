@@ -10,6 +10,7 @@ import {
 import {
   computeWeeklyRecharge,
   sumCashFromTransactions,
+  sumCashOutflows,
   isWeeklyClosingDue,
   buildWeeklyBilan,
 } from '@/lib/domain/expenses'
@@ -82,6 +83,26 @@ describe('Expenses Domain & Schemas', () => {
     // Espèces nettes (sorties incluses) : 13 000 - 4 000
     expect(sumCashFromTransactions(txs, { includeOutflows: true })).toBe(9000)
     expect(sumCashFromTransactions([])).toBe(0)
+  })
+
+  it('reconnaît toutes les écritures des espèces présentes en base', () => {
+    const cash = (amount: number, payment_details: unknown, payment_method = 'cash') =>
+      sumCashFromTransactions([{ amount, payment_method, payment_details }], { includeOutflows: true })
+    expect(cash(10000, { 'Espèces': 10000 })).toBe(10000)
+    expect(cash(20000, { cash: 20000 })).toBe(20000)
+    expect(cash(7000, { especes: 7000 })).toBe(7000)
+    expect(cash(5000, {})).toBe(5000)
+    expect(cash(5000, null)).toBe(5000)
+    // Paiement mixte : la base enregistre « cash », seule la part en espèces compte
+    expect(cash(12000, { 'Espèces': 4000, 'Orange Money': 8000 })).toBe(4000)
+    expect(cash(20000, { 'Orange Money': 5000, Wave: 15000 })).toBe(0)
+    expect(cash(8000, { wave: 8000 }, 'wave')).toBe(0)
+    expect(cash(8000, {}, 'orange_money')).toBe(0)
+  })
+
+  it('additionne les sorties de caisse', () => {
+    expect(sumCashOutflows([{ amount: 15000 }, { amount: '80000.00' }, { amount: null }])).toBe(95000)
+    expect(sumCashOutflows([])).toBe(0)
   })
 
   it('detects when the weekly bilan is due (last day of the cycle, UTC)', () => {

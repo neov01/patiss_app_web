@@ -21,6 +21,7 @@ import {
   buildWeeklyBilan,
   isWeeklyClosingDue,
   sumCashFromTransactions,
+  sumCashOutflows,
 } from '@/lib/domain/expenses'
 
 // Les tables / RPC de la régie ne figurent pas dans les types générés :
@@ -107,14 +108,28 @@ export async function getActiveExpenseCycleData() {
     let availableCashInDrawer = 0
     if (openSession) {
       // Espèces physiques actuellement en caisse (sorties de caisse déduites)
-      const { data: cashTxs } = await supabase
-        .from('transactions')
-        .select('amount, payment_method, payment_details')
-        .eq('organization_id', organizationId)
-        .gte('created_at', openSession.opened_at)
-        .is('deleted_at', null)
+      const [{ data: cashTxs }, { data: outflows, error: outflowsErr }] = await Promise.all([
+        supabase
+          .from('transactions')
+          .select('amount, payment_method, payment_details')
+          .eq('organization_id', organizationId)
+          .eq('is_historical', false)
+          .gte('created_at', openSession.opened_at)
+          .is('deleted_at', null),
+        untypedDb(supabase)
+          .from('cash_outflows')
+          .select('amount')
+          .eq('organization_id', organizationId)
+          .eq('sales_session_id', openSession.id),
+      ])
 
-      availableCashInDrawer = sumCashFromTransactions(cashTxs ?? [], { includeOutflows: true })
+      if (outflowsErr) {
+        // Sorties inconnues : ne pas annoncer des espèces peut-être déjà prises
+        console.error('Erreur chargement sorties de caisse:', outflowsErr.message)
+      } else {
+        availableCashInDrawer =
+          sumCashFromTransactions(cashTxs ?? [], { includeOutflows: true }) - sumCashOutflows(outflows ?? [])
+      }
     }
 
     // 5. Calculer le total des ventes espèces de la semaine en cours (pour la clôture)
@@ -122,6 +137,7 @@ export async function getActiveExpenseCycleData() {
       .from('transactions')
       .select('amount, payment_method, payment_details')
       .eq('organization_id', organizationId)
+      .eq('is_historical', false)
       .gte('created_at', activeCycle.start_date)
       .is('deleted_at', null)
 
@@ -297,7 +313,7 @@ export async function getWeeklyBilanPreviewAction(): Promise<{
     }
     const cycle = cycleData as unknown as ExpenseCycle
 
-    const [{ data: openSession }, { data: weekTxs }] = await Promise.all([
+    const [{ data: openSession }, { data: weekTxs }, { data: weekOutflows, error: outflowsErr }] = await Promise.all([
       supabase
         .from('sales_sessions')
         .select('id')
@@ -308,12 +324,20 @@ export async function getWeeklyBilanPreviewAction(): Promise<{
         .from('transactions')
         .select('amount, payment_method, payment_details')
         .eq('organization_id', organizationId)
+        .eq('is_historical', false)
         .gte('created_at', cycle.start_date)
         .is('deleted_at', null),
+      untypedDb(supabase)
+        .from('cash_outflows')
+        .select('amount')
+        .eq('organization_id', organizationId)
+        .gte('created_at', cycle.start_date),
     ])
+    if (outflowsErr) return { success: false, error: 'Sorties de caisse illisibles. Réessayez.' }
 
     const currentBalance = Number(cycle.current_balance) || 0
-    const netWeekCash = sumCashFromTransactions(weekTxs ?? [], { includeOutflows: true })
+    const netWeekCash =
+      sumCashFromTransactions(weekTxs ?? [], { includeOutflows: true }) - sumCashOutflows(weekOutflows ?? [])
     const figures = buildWeeklyBilan({ budget, currentBalance, netWeekCash })
 
     return {

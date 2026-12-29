@@ -1,6 +1,8 @@
 // Fonctions pures de la régie dépenses (fonds fixe hebdomadaire).
 // Aucune dépendance serveur : testables unitairement et réutilisables côté client.
 
+import { normalizePaymentDetails, normalizePaymentMethod, type PaymentDetails } from './payments'
+
 export interface CashTx {
   amount: number | string | null
   payment_method: string | null
@@ -15,7 +17,10 @@ export function computeWeeklyRecharge(budget: number, currentBalance: number): n
 /**
  * Somme des espèces d'une liste de transactions.
  * - Par défaut : encaissements bruts uniquement (montants positifs).
- * - includeOutflows : espèces nettes, sorties de caisse (montants négatifs) déduites.
+ * - includeOutflows : espèces nettes, transactions négatives déduites. Les sorties de
+ *   la régie n'en font pas partie : voir sumCashOutflows (table cash_outflows).
+ * Même lecture que la clôture : détail du paiement d'abord, sinon mode de paiement
+ * (la base enregistre « cash », et le détail « Espèces », « cash » ou « especes »).
  */
 export function sumCashFromTransactions(
   txs: CashTx[],
@@ -26,14 +31,21 @@ export function sumCashFromTransactions(
     const amount = Number(tx.amount ?? 0) || 0
     if (!opts.includeOutflows && amount <= 0) continue
 
-    if (tx.payment_method === 'Espèces') {
+    const details = normalizePaymentDetails(
+      tx.payment_details && typeof tx.payment_details === 'object' ? (tx.payment_details as PaymentDetails) : null
+    )
+    if (Object.values(details).some(value => value !== 0)) {
+      total += details['Espèces']
+    } else if (normalizePaymentMethod(tx.payment_method) === 'Espèces') {
       total += amount
-    } else if (tx.payment_details && typeof tx.payment_details === 'object') {
-      const cash = Number((tx.payment_details as Record<string, unknown>)['Espèces'] ?? 0) || 0
-      total += cash
     }
   }
   return total
+}
+
+/** Total des sorties de caisse (montants positifs) à déduire du tiroir. */
+export function sumCashOutflows(outflows: { amount: number | string | null }[]): number {
+  return outflows.reduce((sum, outflow) => sum + (Number(outflow.amount) || 0), 0)
 }
 
 /** Le bilan se fait le dernier jour du cycle (dimanche, UTC+0) ou après. */
