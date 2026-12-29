@@ -2,7 +2,7 @@
 -- BASE DE TEST UNIQUEMENT. Dans UNE transaction, exécuter à la suite :
 --   BEGIN;
 --   fixtures/sorties_caisse_schema.sql
---   migrations/20261229210000_cash_outflows.sql
+--   migrations/20261229202646_cash_outflows.sql
 --   ce fichier (qui se termine par ROLLBACK : rien n'est conservé)
 -- Succès = le résultat « TOUS LES TESTS OK ».
 CREATE FUNCTION pg_temp.agir_comme(p_user UUID) RETURNS void LANGUAGE plpgsql AS $$
