@@ -1,5 +1,8 @@
 import { createClient } from '@/lib/supabase/server'
 import { getOrderDeletionAudit } from '@/lib/actions/orders'
+import AuditTabs from '@/components/orders/AuditTabs'
+import VenteRapideCorrectionsList from '@/components/orders/VenteRapideCorrectionsList'
+import { getVenteRapideCorrections } from '@/lib/actions/vente-rapide-corrections'
 import OrderAuditClient from '@/components/orders/OrderAuditClient'
 
 export default async function CommandesAuditPage() {
@@ -9,7 +12,7 @@ export default async function CommandesAuditPage() {
 
     const { data: profile } = await supabase
         .from('profiles')
-        .select('role_slug')
+        .select('role_slug, organizations(currency_symbol)')
         .eq('id', user.id)
         .single()
 
@@ -31,11 +34,31 @@ export default async function CommandesAuditPage() {
         )
     }
 
-    return (
+    const deletions = (
         <OrderAuditClient
             initialEntries={result.entries}
             initialCount={result.count}
             initialHasMore={result.hasMore}
+        />
+    )
+    if (profile.role_slug === 'vendeur') return deletions
+
+    const organization = Array.isArray(profile.organizations) ? profile.organizations[0] : profile.organizations
+    const corrections = await getVenteRapideCorrections({ page: 1, pageSize: 30 })
+
+    return (
+        <AuditTabs
+            deletions={deletions}
+            corrections={'error' in corrections ? (
+                <p role="alert" style={{ padding: '32px', textAlign: 'center', color: 'var(--color-error)' }}>{corrections.error}</p>
+            ) : (
+                <VenteRapideCorrectionsList
+                    initialEntries={corrections.entries}
+                    initialCount={corrections.count}
+                    initialHasMore={corrections.hasMore}
+                    currency={organization?.currency_symbol ?? 'FCFA'}
+                />
+            )}
         />
     )
 }

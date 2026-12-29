@@ -903,10 +903,68 @@ export type Database = {
           },
         ]
       }
+      vente_rapide_corrections: {
+        Row: {
+          after_snapshot: Json
+          before_snapshot: Json
+          corrected_by: string | null
+          corrected_by_name: string
+          created_at: string
+          id: string
+          organization_id: string
+          reason: string
+          reference_code: string
+          session_id: string
+          transaction_id: string
+        }
+        Insert: {
+          after_snapshot: Json
+          before_snapshot: Json
+          corrected_by?: string | null
+          corrected_by_name: string
+          created_at?: string
+          id?: string
+          organization_id: string
+          reason: string
+          reference_code: string
+          session_id: string
+          transaction_id: string
+        }
+        Update: {
+          after_snapshot?: Json
+          before_snapshot?: Json
+          corrected_by?: string | null
+          corrected_by_name?: string
+          created_at?: string
+          id?: string
+          organization_id?: string
+          reason?: string
+          reference_code?: string
+          session_id?: string
+          transaction_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "vente_rapide_corrections_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "vente_rapide_corrections_corrected_by_fkey"
+            columns: ["corrected_by"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       transactions: {
         Row: {
           amount: number
           client_name: string
+          corrected_at: string | null
           created_at: string | null
           created_by: string | null
           customer_id: string | null
@@ -926,6 +984,7 @@ export type Database = {
         Insert: {
           amount: number
           client_name?: string
+          corrected_at?: string | null
           created_at?: string | null
           created_by?: string | null
           customer_id?: string | null
@@ -945,6 +1004,7 @@ export type Database = {
         Update: {
           amount?: number
           client_name?: string
+          corrected_at?: string | null
           created_at?: string | null
           created_by?: string | null
           customer_id?: string | null
@@ -1070,6 +1130,18 @@ export type Database = {
       }
     }
     Functions: {
+      corriger_vente_rapide_atomic: {
+        Args: {
+          p_actor_id?: string
+          p_expected_corrected_at: string | null
+          p_items: Json
+          p_payment_details: Json
+          p_payment_method: string
+          p_reason: string
+          p_transaction_id: string
+        }
+        Returns: string
+      }
       create_order_atomic: {
         Args: {
           p_items: Json

@@ -59,6 +59,7 @@ export default async function CommandesPage() {
             roleSlug={profile?.role_slug || 'vendeur'}
             canImportHistory={profile?.can_import_history || false}
             isSessionOpen={isSessionOpen}
+            sessionOpenedAt={openSession?.opened_at ?? null}
             initialVitrineSales={initialVitrineSales as VitrineSaleTransaction[]}
             initialVitrineCount={initialVitrineCount}
             initialVitrineHasMore={initialVitrineHasMore}
